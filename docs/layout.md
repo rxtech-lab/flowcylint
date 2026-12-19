@@ -45,7 +45,7 @@ rules:
         folders: lowercase
 ```
 
-Paths use project-relative slashes. In glob patterns, `*` matches one path segment and `**` can span directories. A bare folder in `allowedTrees` allows descendants. Empty lists impose no requirement. Files excluded by project policy or by the rule's `include` filter do not satisfy `requiredFiles`.
+Paths use project-relative slashes. In glob patterns, `*` matches one path segment and `**` can span directories. A bare folder in `allowedTrees` allows descendants. Empty lists impose no requirement. Files excluded by project policy, `.gitignore`, or by the rule's `include`/`exclude` filters do not satisfy `requiredFiles`.
 
 ## Naming
 

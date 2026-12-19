@@ -64,7 +64,7 @@ func (m *model) fields() []string {
 	if m.id() == "swiftui-missing-environment" {
 		keys = append(keys, "scheme")
 	}
-	keys = append(keys, "afterTurn")
+	keys = append(keys, "workspace.useGitignore", "afterTurn")
 	return append([]string{"enabled", "severity"}, keys...)
 }
 func (m *model) id() string { return m.p.Catalog[m.index].ID }
@@ -81,11 +81,15 @@ func (m *model) change(key string, v any) error {
 		if !ok {
 			return fmt.Errorf("expected YAML mapping")
 		}
-	} else if key == "scheme" || key == "afterTurn" {
+	} else if key == "scheme" || key == "afterTurn" || key == "workspace.useGitignore" {
+		docKey := key
+		if key == "workspace.useGitignore" {
+			docKey = "useGitignore"
+		}
 		if v == nil {
-			delete(doc, key)
+			delete(doc, docKey)
 		} else {
-			doc[key] = v
+			doc[docKey] = v
 		}
 	} else {
 		rules, _ := doc["rules"].(map[string]any)
@@ -267,6 +271,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				err = m.change(field, m.current(field, rule.Enabled) != true)
 			case "afterTurn":
 				err = m.change(field, m.current(field, m.p.AfterTurn) != true)
+			case "workspace.useGitignore":
+				err = m.change(field, m.current(field, m.p.UseGitignore) != true)
 			case "scheme":
 				m.editing = field
 				m.value = []rune(compact(m.current(field, m.p.Scheme)))

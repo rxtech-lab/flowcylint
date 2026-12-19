@@ -31,10 +31,29 @@ func TestEditAndInherit(t *testing.T) {
 	if !m.p.Effective[m.id()].Enabled || m.p.Effective[m.id()].Sources["enabled"] != "global" {
 		t.Fatal(m.View())
 	}
-	key("down")
-	key("down")
+	for m.fields()[m.cursor] != "useLsp" {
+		key("down")
+	}
 	key("enter")
 	if m.p.Effective[m.id()].Options["useLsp"] != false {
+		t.Fatal(m.View())
+	}
+	for m.fields()[m.cursor] != "useGitignore" {
+		key("down")
+	}
+	key("enter")
+	if m.p.Effective[m.id()].Options["useGitignore"] != true {
+		t.Fatal(m.View())
+	}
+	for m.fields()[m.cursor] != "workspace.useGitignore" {
+		key("down")
+	}
+	key("enter")
+	if !m.p.UseGitignore || m.p.Sources["useGitignore"] != "project" {
+		t.Fatal(m.View())
+	}
+	key("i")
+	if m.p.UseGitignore || m.p.Sources["useGitignore"] != "catalog" {
 		t.Fatal(m.View())
 	}
 }

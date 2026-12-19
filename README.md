@@ -4,6 +4,12 @@ Run the same project checks from the command line, the terminal editor, CI, and 
 
 ## Quick start
 
+Download the zip for your operating system and processor from [GitHub Releases](https://github.com/rxtech-lab/flowcylint/releases/latest). Extract the archive before running `flowcylint version`. On macOS, keep `flowcylint-swift` beside the runner.
+
+In RxCode, open a project's lint settings and choose **Download from GitHub**. RxCode downloads the compatible macOS archive, verifies the release signature and checksum, and checks both executables before switching versions. Choose **Update to Latest** to check for a newer compatible release.
+
+## Build from source
+
 From the `flowcy-lint` directory, use Go **1.26.3** and Make. On macOS, `make all` also builds the Swift helper with Swift 6.2 or later. Use `make runner` for the Go executable alone.
 
 ```sh
@@ -28,6 +34,7 @@ Save this example as `.rxcode/lint.yaml` in the project you want to check. It li
 
 ```yaml
 schemaVersion: 1
+useGitignore: true
 exclude: ["**/generated/**"]
 rules:
   max-file-lines:
@@ -35,12 +42,14 @@ rules:
     options:
       maxLines: 400
       include: ["**/*.go", "**/*.swift"]
+      exclude: ["**/*_test.go"]
   max-folder-files:
     enabled: true
     severity: error
     options:
       maxFiles: 20
       include: ["internal/**"]
+      useGitignore: true
 ```
 
 For example, with 21 files in `internal/orders`, the folder rule reports the measured count and the limit. Files in `internal/orders/archive` count toward that subfolder's own limit.
@@ -53,10 +62,12 @@ Settings resolve from catalog defaults, then personal settings, then project set
 ./bin/flowcylint policy --root "$project"
 ./bin/flowcylint check --root "$project" --project-only --json
 ./bin/flowcylint check --root "$project" --changed
+./bin/flowcylint check --root "$project" --use-gitignore
 ```
 
 - `policy` shows the catalog, option schemas, effective values and their sources.
-- `--changed` uses Git to find tracked changes, untracked files and both sides of moves. Graph checks use a full snapshot. Changes to policy or root manifests trigger a full scan.
+- `--changed` uses Git to find tracked changes, untracked files and both sides of moves. Graph checks use a full snapshot. Changes to policy, `.gitignore` or root manifests trigger a full scan.
+- `--use-gitignore` (or top-level `useGitignore: true`) excludes files and directories matched by `.gitignore` and `.git/info/exclude` across all rules. Each rule also supports `options.exclude` glob patterns and `options.useGitignore` to narrow its own scope.
 - Use project-relative paths with forward slashes. `*` matches within a segment and `**` can span folders. For finer control, use top-level `overrides` with a severity, `baseline` with the exact finding message, or `exceptions` with a reason. Each entry requires a rule ID in `rule` and a glob in `path`.
 
 ### Read the result
@@ -111,9 +122,9 @@ The runner requests document diagnostics when the server advertises them. For se
 
 **Terminal** — In `flowcylint tui`, use ← and → to change rules, ↑ and ↓ to choose a field, and Enter to edit it. Press `g` to switch between global and project settings, `i` to inherit, or `e` to edit the YAML. While editing, Ctrl+U clears the field and Ctrl+J inserts a newline. Press `p` to preview without saving, Esc to return, `s` to save, and `q` to quit.
 
-**RxCode on macOS** — Run `make install` with Python 3 available. This places the runner and helper together under `~/Library/Application Support/FlowcyLint` and switches RxCode to that pair. Keep using `./bin/flowcylint` for shell commands. For development, you can launch RxCode with `FLOWCYLINT_PATH` set to the absolute path of your runner.
+**RxCode on macOS** — Open the project’s lint settings to edit rules, preview changes and manage the installed release. The app manages its own runner and helper under `~/Library/Application Support/FlowcyLint`.
 
-Right-click a project in the sidebar and open **Project Settings… → Lint**. Choose **Global** or **Project**, edit a rule, then choose **Preview** or **Save and Run**. Select a language under **Language Servers** to choose its server and filters. Use **Edit Source…** for nested options. If another editor changes the file, the save fails and keeps your draft available for comparison.
+Right-click a project in the sidebar and open **Project Settings…**. Choose **Global** or **Project**, edit a rule, then choose **Preview** or **Save**. Choose **Lint** in the sidebar context menu to run the saved rules. Select a language under **Language Servers** to choose its server and filters. Use **Edit Source…** for nested options. If another editor changes the file, the save fails and keeps your draft available for comparison.
 
 - Enable **Lint after successful turn** to scan working changes once queued input and repairs finish. The report goes to the originating thread and uses that turn's working directory.
 - For eligible Go folders, **Review Split** shows the moves and import edits after an isolated build. **Cancel** leaves the working tree untouched. **Apply** checks for intervening edits and collisions. See [supported splits](docs/layout.md#reviewing-a-split) for current restrictions.

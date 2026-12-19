@@ -54,6 +54,7 @@ func run(args []string) (int, error) {
 	f.BoolVar(&q.ProjectOnly, "project-only", false, "ignore personal settings")
 	f.StringVar(&q.Scope, "scope", "project", "global or project settings")
 	f.StringVar(&q.Scheme, "scheme", "", "active Xcode scheme")
+	f.BoolVar(&q.UseGitignore, "use-gitignore", false, "exclude files matched by .gitignore")
 	f.BoolVar(&q.Changed, "changed", false, "inspect working changes and dependents")
 	stdio := f.Bool("stdio", false, "use standard input and output")
 	format := f.String("format", "text", "text or json")

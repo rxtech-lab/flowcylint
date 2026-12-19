@@ -21,11 +21,12 @@ import (
 
 type Query struct {
 	policy.Params
-	ScanID    string   `json:"scanId"`
-	Scheme    string   `json:"scheme"`
-	Changed   bool     `json:"changed"`
-	Paths     []string `json:"paths"`
-	TimeoutMS int      `json:"timeoutMs"`
+	ScanID       string   `json:"scanId"`
+	Scheme       string   `json:"scheme"`
+	UseGitignore bool     `json:"useGitignore,omitempty"`
+	Changed      bool     `json:"changed"`
+	Paths        []string `json:"paths"`
+	TimeoutMS    int      `json:"timeoutMs"`
 }
 type Report struct {
 	sdk.Output
@@ -71,7 +72,21 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 	if selected != nil && len(selected) == 0 && ctx.Err() == nil {
 		return rep, nil
 	}
-	all, problems := inventory(ctx, root, p.Exclude, p.Effective["max-file-lines"].Enabled)
+	applyGitignore := q.UseGitignore || p.UseGitignore
+	needGitignore := applyGitignore
+	if !needGitignore {
+		for _, r := range p.Catalog {
+			if cfg := p.Effective[r.ID]; cfg.Enabled && cfg.Options["useGitignore"] == true {
+				needGitignore = true
+				break
+			}
+		}
+	}
+	var gi *gitignore
+	if needGitignore {
+		gi = newGitignore(root)
+	}
+	all, problems := inventory(ctx, root, p.Exclude, gi, applyGitignore, p.Effective["max-file-lines"].Enabled)
 	rep.Coverage = append(rep.Coverage, problems...)
 	all.Roots = roots.Discover(root, all.Files)
 	for _, r := range p.Catalog {
@@ -87,7 +102,7 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 			timeout = time.Duration(q.TimeoutMS) * time.Millisecond
 		}
 		ruleCtx, cancel := context.WithTimeout(ctx, timeout)
-		out, err := e.evaluate(ruleCtx, r, q, all, cfg.Options)
+		out, err := e.evaluate(ruleCtx, r, q, all, cfg.Options, gi)
 		cancel()
 		if err != nil {
 			out.Coverage = append(out.Coverage, sdk.Coverage{Path: ".", Status: "unresolved", Message: err.Error()})
@@ -127,31 +142,51 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 	}
 	return rep, nil
 }
-func (e *Engine) evaluate(ctx context.Context, rule catalog.Rule, q Query, all sdk.Input, options map[string]any) (sdk.Output, error) {
+func (e *Engine) evaluate(ctx context.Context, rule catalog.Rule, q Query, all sdk.Input, options map[string]any, gi *gitignore) (sdk.Output, error) {
 	var out sdk.Output
 	if ctx.Err() != nil {
 		return out, ctx.Err()
 	}
 	input := sdk.Input{Roots: all.Roots, Options: options}
-	include := func(name string) bool {
-		pats, ok := options["include"].([]any)
-		if !ok {
-			return true
-		}
+	var exclude []string
+	if pats, ok := options["exclude"].([]any); ok {
 		for _, v := range pats {
-			if sdk.Match(v.(string), name) {
-				return true
+			exclude = append(exclude, v.(string))
+		}
+	}
+	ruleGitignore := options["useGitignore"] == true && gi != nil
+	keep := func(name string, isDir bool) bool {
+		if pats, ok := options["include"].([]any); ok {
+			matched := false
+			for _, v := range pats {
+				if sdk.Match(v.(string), name) {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				return false
 			}
 		}
-		return false
+		if name != "." {
+			for _, pat := range exclude {
+				if matchExcludePattern(pat, name, isDir) {
+					return false
+				}
+			}
+			if ruleGitignore && gi.ignored(name, isDir) {
+				return false
+			}
+		}
+		return true
 	}
 	for _, f := range all.Files {
-		if include(f.Path) {
+		if keep(f.Path, false) {
 			input.Files = append(input.Files, f)
 		}
 	}
 	for _, dir := range all.Dirs {
-		if include(dir) {
+		if keep(dir, true) {
 			input.Dirs = append(input.Dirs, dir)
 		}
 	}
