@@ -1,0 +1,14 @@
+id: boundaries
+interfaceVersion: 1
+languages:
+- swift
+- typescript
+- javascript
+- python
+module: rule.wasm
+optionsSchema: options.schema.json
+defaultSeverity: error
+defaultEnabled: false
+facts:
+- boundary.parameters
+- boundary.coverage

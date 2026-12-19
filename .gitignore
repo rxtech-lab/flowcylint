@@ -1,0 +1,10 @@
+/bin/
+**/.build/
+**/.swiftpm/
+**/rule.wasm
+/dist/
+*.lock.tmp
+.rxcode/lint.json.lock
+.DS_Store
+__pycache__/
+.rxcode/lint.yaml.lock

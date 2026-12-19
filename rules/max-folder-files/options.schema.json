@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "maxFiles": {
+      "type": "integer",
+      "title": "Maximum files per folder",
+      "minimum": 1,
+      "default": 20
+    },
+    "include": {
+      "type": "array",
+      "title": "Included paths",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [
+        "**"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "include": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [
+        "**/*.go"
+      ]
+    },
+    "maxDeclarations": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 30
+    },
+    "maxFunctionLines": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 100
+    },
+    "maxNesting": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 5
+    },
+    "maxBranches": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 12
+    },
+    "maxParameters": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 6
+    },
+    "duplicateLines": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    },
+    "publicComments": {
+      "type": "boolean",
+      "default": false
+    },
+    "primaryType": {
+      "type": "boolean",
+      "default": false
+    },
+    "magicNumbers": {
+      "type": "boolean",
+      "default": false
+    },
+    "unexplainedSuppressions": {
+      "type": "boolean",
+      "default": false
+    },
+    "forbiddenImports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "interfacePackages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "settingsLoaders": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "runtimeCycles": {
+      "type": "boolean",
+      "title": "Check runtime import cycles",
+      "default": false
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,12 @@
+id: go-structure
+interfaceVersion: 1
+languages:
+- go
+module: rule.wasm
+optionsSchema: options.schema.json
+defaultSeverity: warning
+defaultEnabled: false
+facts:
+- go.ast
+- go.packages
+- go.exportData

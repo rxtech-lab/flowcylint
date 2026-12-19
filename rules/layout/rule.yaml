@@ -1,0 +1,11 @@
+id: layout
+interfaceVersion: 1
+languages: []
+module: rule.wasm
+optionsSchema: options.schema.json
+defaultSeverity: error
+defaultEnabled: false
+facts:
+- files
+- dirs
+- configuration.jsonKeys

@@ -1,0 +1,9 @@
+max-file-lines
+max-folder-files
+layout
+naming
+swiftui-missing-environment
+native
+go-structure
+boundaries
+lsp

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "description": "Collect diagnostics from the selected language server. Install it on PATH before enabling this rule.",
+  "properties": {
+    "server": { "type": "string", "title": "Language server" },
+    "minimumSeverity": {
+      "type": "string", "title": "Minimum diagnostic severity",
+      "enum": ["error", "warning", "information", "hint"], "default": "warning"
+    },
+    "checks": {
+      "type": "array", "title": "Diagnostic codes (empty selects all)",
+      "items": { "type": "string", "minLength": 1 }, "uniqueItems": true, "default": []
+    },
+    "include": {
+      "type": "array", "title": "Included paths",
+      "items": { "type": "string", "minLength": 1 }, "default": ["**"]
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,39 @@
+id: lsp
+interfaceVersion: 1
+module: rule.wasm
+optionsSchema: options.schema.json
+defaultSeverity: error
+defaultEnabled: false
+facts: [lsp.diagnostics, lsp.coverage]
+# Each language becomes a separately configurable rule. Only this embedded
+# manifest can specify executables and arguments, never a project's policy.
+diagnostics:
+  - language: go
+    title: Go LSP
+    documents: { .go: go }
+    servers:
+      - { name: gopls }
+  - language: swift
+    title: Swift LSP
+    documents: { .swift: swift }
+    servers:
+      - { name: sourcekit-lsp }
+  - language: typescript
+    title: TypeScript LSP
+    documents: { .ts: typescript, .mts: typescript, .cts: typescript, .tsx: typescriptreact }
+    servers:
+      - { name: typescript-language-server, args: [--stdio] }
+      - { name: vtsls, args: [--stdio] }
+  - language: javascript
+    title: JavaScript LSP
+    documents: { .js: javascript, .mjs: javascript, .cjs: javascript, .jsx: javascriptreact }
+    servers:
+      - { name: typescript-language-server, args: [--stdio] }
+      - { name: vtsls, args: [--stdio] }
+  - language: python
+    title: Python LSP
+    documents: { .py: python, .pyi: python }
+    servers:
+      - { name: pyright-langserver, args: [--stdio] }
+      - { name: basedpyright-langserver, args: [--stdio] }
+      - { name: ruff, args: [server] }

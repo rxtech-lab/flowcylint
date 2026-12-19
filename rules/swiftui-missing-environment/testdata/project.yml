@@ -1,0 +1,25 @@
+name: Fixture
+settings:
+  GENERATE_INFOPLIST_FILE: YES
+targets:
+  Fixture:
+    type: application
+    platform: macOS
+    deploymentTarget: 14.0
+    sources: [Mac]
+    dependencies:
+      - target: Shared
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: dev.flowcy.lint.Fixture
+  Shared:
+    type: framework
+    platform: macOS
+    deploymentTarget: 14.0
+    sources: [Shared]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: dev.flowcy.lint.Shared
+schemes:
+  Fixture:
+    build:
+      targets:
+        Fixture: all

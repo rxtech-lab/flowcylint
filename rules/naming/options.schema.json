@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "include": {
+      "type": "array",
+      "title": "Included paths",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [
+        "**"
+      ]
+    },
+    "files": {
+      "type": "string",
+      "enum": [
+        "any",
+        "lowercase",
+        "snake_case",
+        "kebab-case",
+        "camelCase",
+        "PascalCase"
+      ],
+      "title": "Filenames",
+      "default": "any"
+    },
+    "folders": {
+      "type": "string",
+      "enum": [
+        "any",
+        "lowercase",
+        "snake_case",
+        "kebab-case",
+        "camelCase",
+        "PascalCase"
+      ],
+      "title": "Folder names",
+      "default": "any"
+    },
+    "presets": {
+      "type": "object",
+      "title": "Language presets",
+      "default": {},
+      "properties": {
+        "go": {
+          "$ref": "#/$defs/preset"
+        },
+        "swift": {
+          "$ref": "#/$defs/preset"
+        },
+        "typescript": {
+          "$ref": "#/$defs/preset"
+        },
+        "javascript": {
+          "$ref": "#/$defs/preset"
+        },
+        "python": {
+          "$ref": "#/$defs/preset"
+        }
+      },
+      "additionalProperties": false
+    },
+    "overrides": {
+      "type": "array",
+      "title": "Ordered path overrides",
+      "default": [],
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "files": {
+            "$ref": "#/$defs/style"
+          },
+          "folders": {
+            "$ref": "#/$defs/style"
+          },
+          "components": {
+            "$ref": "#/$defs/style"
+          },
+          "tests": {
+            "$ref": "#/$defs/style"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ]
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "style": {
+      "type": "string",
+      "enum": [
+        "any",
+        "lowercase",
+        "snake_case",
+        "kebab-case",
+        "camelCase",
+        "PascalCase"
+      ]
+    },
+    "preset": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "$ref": "#/$defs/style"
+        },
+        "folders": {
+          "$ref": "#/$defs/style"
+        },
+        "components": {
+          "$ref": "#/$defs/style"
+        },
+        "tests": {
+          "$ref": "#/$defs/style"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

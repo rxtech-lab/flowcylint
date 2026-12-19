@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "include": {
+      "type": "array",
+      "title": "Included paths",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [
+        "**"
+      ]
+    },
+    "languages": {
+      "type": "array",
+      "title": "Languages",
+      "items": {
+        "type": "string",
+        "enum": [
+          "go",
+          "swift",
+          "typescript",
+          "javascript",
+          "python"
+        ]
+      },
+      "uniqueItems": true,
+      "minItems": 1,
+      "default": [
+        "go",
+        "swift",
+        "typescript",
+        "javascript",
+        "python"
+      ]
+    },
+    "checks": {
+      "type": "array",
+      "title": "Native checks (empty selects configured checks)",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "default": []
+    }
+  },
+  "additionalProperties": false
+}

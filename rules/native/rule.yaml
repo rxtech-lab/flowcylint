@@ -1,0 +1,15 @@
+id: native
+interfaceVersion: 1
+languages:
+- go
+- swift
+- typescript
+- javascript
+- python
+module: rule.wasm
+optionsSchema: options.schema.json
+defaultSeverity: warning
+defaultEnabled: false
+facts:
+- native.diagnostics
+- native.coverage

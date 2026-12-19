@@ -1,0 +1,135 @@
+name: Release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: create-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.next.outputs.new_release_version }}
+      catalog: ${{ steps.build.outputs.catalog }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: next
+        uses: cycjimmy/semantic-release-action@v8
+        with:
+          dry_run: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-go@v6
+        if: steps.next.outputs.new_release_version != ''
+        with:
+          go-version-file: go.mod
+      - id: build
+        if: steps.next.outputs.new_release_version != ''
+        run: |
+          make test
+          make lint
+          python3 -B scripts/release_test.py
+          echo "catalog=$(bin/flowcylint version | jq -er .catalog)" >> "$GITHUB_OUTPUT"
+          tar cf guests.tar rules/*/rule.wasm
+      - uses: actions/upload-artifact@v7
+        if: steps.next.outputs.new_release_version != ''
+        with:
+          name: catalog
+          path: guests.tar
+          if-no-files-found: error
+
+  package:
+    needs: candidate
+    if: needs.candidate.outputs.version != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: darwin-arm64, os: macos-26 }
+          - { target: darwin-amd64, os: macos-26-intel }
+          - { target: linux-arm64, os: ubuntu-24.04-arm }
+          - { target: linux-amd64, os: ubuntu-24.04 }
+          - { target: windows-arm64, os: windows-11-arm }
+          - { target: windows-amd64, os: windows-2025 }
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.candidate.outputs.version }}
+      CATALOG: ${{ needs.candidate.outputs.catalog }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          architecture: ${{ endsWith(matrix.target, '-arm64') && 'arm64' || 'x64' }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: catalog
+      - run: tar xf guests.tar
+      - if: runner.os == 'macOS'
+        run: command -v xcodegen || brew install xcodegen
+      - if: runner.os == 'Windows'
+        run: python scripts/release.py package
+      - if: runner.os != 'Windows'
+        run: python3 scripts/release.py package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tested-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: [candidate, package]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.candidate.outputs.version }}
+      CATALOG: ${{ needs.candidate.outputs.catalog }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: tested-*
+          merge-multiple: true
+          path: dist
+      - name: Verify receipts and sign manifest
+        run: python3 scripts/release.py sign
+        env:
+          FLOWCYLINT_SIGNING_KEY: ${{ secrets.FLOWCYLINT_SIGNING_KEY }}
+      - name: Verify the signature, catalog and all six digests
+        run: python3 scripts/release.py verify
+        env:
+          FLOWCYLINT_VERIFY_KEY: ${{ vars.FLOWCYLINT_VERIFY_KEY }}
+      - name: Tag and publish the tested archives
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          git tag "v$VERSION" "$GITHUB_SHA"
+          gh auth setup-git
+          git push origin "refs/tags/v$VERSION"
+          gh release create "v$VERSION" --verify-tag --generate-notes --title "v$VERSION" \
+            dist/manifest.json dist/manifest.sig dist/flowcylint-*.zip

@@ -1,0 +1,201 @@
+package engine
+
+import (
+	"context"
+	catalog "flowcylint"
+	"flowcylint/internal/adapters/boundaries"
+	"flowcylint/internal/adapters/code"
+	"flowcylint/internal/adapters/lsp"
+	"flowcylint/internal/adapters/native"
+	"flowcylint/internal/adapters/roots"
+	"flowcylint/internal/adapters/swiftui"
+	"flowcylint/internal/policy"
+	"flowcylint/internal/split"
+	"flowcylint/internal/wasm"
+	"flowcylint/sdk/v1"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+type Query struct {
+	policy.Params
+	ScanID    string   `json:"scanId"`
+	Scheme    string   `json:"scheme"`
+	Changed   bool     `json:"changed"`
+	Paths     []string `json:"paths"`
+	TimeoutMS int      `json:"timeoutMs"`
+}
+type Report struct {
+	sdk.Output
+	ScanID   string `json:"scanId"`
+	ExitCode int    `json:"exitCode"`
+}
+type Engine struct {
+	Store policy.Store
+	host  *wasm.Host
+	swift *swiftui.Client
+}
+
+func New(ctx context.Context, s policy.Store, slots int) (*Engine, error) {
+	h, err := wasm.New(ctx, slots)
+	if err != nil {
+		return nil, err
+	}
+	return &Engine{s, h, swiftui.New()}, nil
+}
+func (e *Engine) Close() { e.swift.Close(); e.host.Close() }
+func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Report, error) {
+	rep := Report{ScanID: q.ScanID, Output: sdk.Output{Findings: []sdk.Finding{}, Coverage: []sdk.Coverage{}}}
+	root, err := filepath.Abs(q.Root)
+	if err != nil {
+		return rep, err
+	}
+	if err = validateRoot(root); err != nil {
+		return rep, err
+	}
+	root, err = filepath.EvalSymlinks(root)
+	if err != nil {
+		return rep, err
+	}
+	q.Root = root
+	p, err := e.Store.Resolve(q.Params)
+	if err != nil {
+		return rep, err
+	}
+	if q.Scheme == "" {
+		q.Scheme = p.Scheme
+	}
+	selected := changes(ctx, root, q.Paths, q.Changed)
+	if selected != nil && len(selected) == 0 && ctx.Err() == nil {
+		return rep, nil
+	}
+	all, problems := inventory(ctx, root, p.Exclude, p.Effective["max-file-lines"].Enabled)
+	rep.Coverage = append(rep.Coverage, problems...)
+	all.Roots = roots.Discover(root, all.Files)
+	for _, r := range p.Catalog {
+		cfg := p.Effective[r.ID]
+		if !cfg.Enabled {
+			continue
+		}
+		timeout := 30 * time.Second
+		if r.ID == "swiftui-missing-environment" {
+			timeout = 120 * time.Second
+		}
+		if q.TimeoutMS > 0 {
+			timeout = time.Duration(q.TimeoutMS) * time.Millisecond
+		}
+		ruleCtx, cancel := context.WithTimeout(ctx, timeout)
+		out, err := e.evaluate(ruleCtx, r, q, all, cfg.Options)
+		cancel()
+		if err != nil {
+			out.Coverage = append(out.Coverage, sdk.Coverage{Path: ".", Status: "unresolved", Message: err.Error()})
+		}
+		for _, c := range out.Coverage {
+			c.Rule = r.ID
+			rep.Coverage = append(rep.Coverage, c)
+		}
+		for _, f := range out.Findings {
+			// Scope file-local diagnostics. Graphs and structure use a full snapshot
+			// so ancestor and module edits cannot hide downstream findings.
+			if selected != nil && (r.ID == "max-file-lines" || r.ID == "max-folder-files" || r.ID == "naming") && !selected[f.Path] {
+				continue
+			}
+			f.Rule = r.ID
+			f.Severity = cfg.Severity
+			if !p.Accept(&f) {
+				continue
+			}
+			if f.Severity == "error" {
+				rep.ExitCode = 1
+			}
+			rep.Findings = append(rep.Findings, f)
+			if emit != nil {
+				emit(f)
+			}
+		}
+	}
+	for _, c := range rep.Coverage {
+		if c.Status == "unresolved" {
+			rep.ExitCode = 2
+		}
+	}
+	if ctx.Err() != nil {
+		rep.ExitCode = 2
+		rep.Coverage = append(rep.Coverage, sdk.Coverage{Rule: "workspace", Path: ".", Status: "unresolved", Message: ctx.Err().Error()})
+	}
+	return rep, nil
+}
+func (e *Engine) evaluate(ctx context.Context, rule catalog.Rule, q Query, all sdk.Input, options map[string]any) (sdk.Output, error) {
+	var out sdk.Output
+	if ctx.Err() != nil {
+		return out, ctx.Err()
+	}
+	input := sdk.Input{Roots: all.Roots, Options: options}
+	include := func(name string) bool {
+		pats, ok := options["include"].([]any)
+		if !ok {
+			return true
+		}
+		for _, v := range pats {
+			if sdk.Match(v.(string), name) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, f := range all.Files {
+		if include(f.Path) {
+			input.Files = append(input.Files, f)
+		}
+	}
+	for _, dir := range all.Dirs {
+		if include(dir) {
+			input.Dirs = append(input.Dirs, dir)
+		}
+	}
+	var err error
+	switch rule.ID {
+	case "boundaries":
+		input.Facts, err = boundaries.Collect(ctx, q.Root, input)
+	case "layout":
+		input.Facts, err = code.Configuration(ctx, q.Root, input)
+	case "swiftui-missing-environment":
+		var files []string
+		for _, f := range input.Files {
+			if strings.HasSuffix(f.Path, ".swift") {
+				files = append(files, f.Path)
+			}
+		}
+		if len(files) == 0 {
+			return out, nil
+		}
+		input.Facts, err = e.swift.Collect(ctx, q.Root, q.Scheme, files, options["useLsp"] == true)
+	case "native":
+		input.Facts, err = native.Collect(ctx, q.Root, input)
+	case "go-structure":
+		input.Facts, err = code.Collect(ctx, q.Root, input)
+	default:
+		if rule.Diagnostics != nil {
+			input.Facts, err = lsp.Collect(ctx, q.Root, input, rule.Diagnostics)
+		}
+	}
+	if err != nil {
+		return out, fmt.Errorf("collecting facts: %w", err)
+	}
+	out, err = e.host.Call(ctx, rule.ID, rule.Module, input)
+	if rule.ID == "max-folder-files" && len(out.Findings) > 0 {
+		// A review must never move files the user excluded from this count.
+		counted := make(map[string]bool, len(input.Files))
+		for _, f := range input.Files {
+			counted[f.Path] = true
+		}
+		limit := int(options["maxFiles"].(float64))
+		for i, f := range out.Findings {
+			eligible := split.CanReviewFiles(ctx, q.Root, f.Path, limit, counted)
+			out.Findings[i].CanReviewSplit = &eligible
+		}
+	}
+	return out, err
+}

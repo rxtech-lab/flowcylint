@@ -1,0 +1,17 @@
+id: swiftui-missing-environment
+interfaceVersion: 1
+languages:
+- swift
+module: rule.wasm
+optionsSchema: options.schema.json
+defaultSeverity: error
+defaultEnabled: false
+facts:
+- swift.viewRoutes
+- swift.environmentReads
+- swift.environmentWrites
+lsp:
+  provider: sourcekit-lsp
+  enabledByOption: useLsp
+  capabilities:
+  - definitionProvider
