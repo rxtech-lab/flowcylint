@@ -12,6 +12,9 @@ func (m *model) selection(key string) any {
 	if key == "afterTurn" || key == "scheme" {
 		return doc[key]
 	}
+	if key == "workspace.useGitignore" {
+		return doc["useGitignore"]
+	}
 	rules, _ := doc["rules"].(map[string]any)
 	rule, _ := rules[m.id()].(map[string]any)
 	if key == "enabled" || key == "severity" {
@@ -39,6 +42,8 @@ func (m *model) row(key string) string {
 		label, effective, source = "Severity", r.Severity, r.Sources[key]
 	case "afterTurn":
 		label, effective, source = "Lint after successful turn", m.p.AfterTurn, m.p.Sources[key]
+	case "workspace.useGitignore":
+		label, effective, source = "Use .gitignore (workspace)", m.p.UseGitignore, m.p.Sources["useGitignore"]
 	case "scheme":
 		label, effective, source = "Xcode scheme", m.p.Scheme, m.p.Sources[key]
 	default:

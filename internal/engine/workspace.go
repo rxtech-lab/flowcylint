@@ -38,6 +38,24 @@ func lines(r io.Reader, buf []byte) (int, error) {
 	}
 	return n, nil
 }
+func matchExcludePattern(pat, name string, isDir bool) bool {
+	dirOnly := strings.HasSuffix(pat, "/")
+	if dirOnly {
+		pat = strings.TrimSuffix(pat, "/")
+		if pat == "" {
+			return false
+		}
+	}
+	if (!dirOnly || isDir) && sdk.Match(pat, name) {
+		return true
+	}
+	for dir := path.Dir(name); dir != "." && dir != "/"; dir = path.Dir(dir) {
+		if sdk.Match(pat, dir) {
+			return true
+		}
+	}
+	return false
+}
 func ignored(name string, dir bool, exclude []string) bool {
 	if dir {
 		switch path.Base(name) {
@@ -53,13 +71,13 @@ func ignored(name string, dir bool, exclude []string) bool {
 		return true
 	}
 	for _, pat := range exclude {
-		if sdk.Match(pat, name) {
+		if matchExcludePattern(pat, name, dir) {
 			return true
 		}
 	}
 	return false
 }
-func inventory(ctx context.Context, root string, exclude []string, count bool) (in sdk.Input, issues []sdk.Coverage) {
+func inventory(ctx context.Context, root string, exclude []string, gi *gitignore, applyGitignore, count bool) (in sdk.Input, issues []sdk.Coverage) {
 	buf := make([]byte, 64*1024)
 	problem := func(name string, err error) {
 		issues = append(issues, sdk.Coverage{Path: name, Rule: "workspace", Status: "unresolved", Message: err.Error()})
@@ -77,13 +95,16 @@ func inventory(ctx context.Context, root string, exclude []string, count bool) (
 		if d.Type()&fs.ModeSymlink != 0 {
 			return nil
 		}
-		if name != "." && ignored(name, d.IsDir(), exclude) {
+		if name != "." && (ignored(name, d.IsDir(), exclude) || (applyGitignore && gi.ignored(name, d.IsDir()))) {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
 			return nil
 		}
 		if d.IsDir() {
+			if gi != nil {
+				gi.loadDir(file, name)
+			}
 			in.Dirs = append(in.Dirs, name)
 			return nil
 		}
@@ -146,7 +167,7 @@ func changes(ctx context.Context, root string, paths []string, changed bool) map
 	for _, name := range paths {
 		name = filepath.ToSlash(filepath.Clean(name))
 		switch path.Base(name) {
-		case "go.mod", "go.work", "go.sum", "Package.swift", "Package.resolved", "project.pbxproj", "package.json", "tsconfig.json", "jsconfig.json", "pyproject.toml", "setup.cfg", "setup.py", "Pipfile", "__init__.py", "lint.json", "lint.yaml", "lint.yml":
+		case "go.mod", "go.work", "go.sum", "Package.swift", "Package.resolved", "project.pbxproj", "package.json", "tsconfig.json", "jsconfig.json", "pyproject.toml", "setup.cfg", "setup.py", "Pipfile", "__init__.py", "lint.json", "lint.yaml", "lint.yml", ".gitignore":
 			return nil
 		}
 		if name == "." {

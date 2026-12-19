@@ -111,9 +111,64 @@ func TestInvalidGlobInRuleOptions(t *testing.T) {
 		`"go-structure":{"options":{"settingsLoaders":["broken["]}}`,
 		`"layout":{"options":{"allowedTrees":["[]"]}}`,
 		`"max-file-lines":{"options":{"include":[""]}}`,
+		`"max-file-lines":{"options":{"exclude":[""]}}`,
+		`"max-file-lines":{"options":{"exclude":["[bad"]}}`,
+		`"swiftui-missing-environment":{"options":{"exclude":["[bad"]}}`,
+		`"max-file-lines":{"options":{"useGitignore":"yes"}}`,
 	} {
 		if _, err := s.Resolve(Params{Root: t.TempDir(), Draft: []byte(`{"schemaVersion":1,"rules":{` + rule + `}}`)}); err == nil {
 			t.Fatal("accepted invalid option", rule)
 		}
+	}
+}
+
+func TestRuleExcludeAndGitignorePolicy(t *testing.T) {
+	rules, _, err := catalog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := Store{rules, t.TempDir()}
+	root := t.TempDir()
+	view, err := s.Resolve(Params{Root: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.UseGitignore || view.Sources["useGitignore"] != "catalog" {
+		t.Fatalf("unexpected default useGitignore: %v (%s)", view.UseGitignore, view.Sources["useGitignore"])
+	}
+	for _, r := range rules {
+		eff := view.Effective[r.ID]
+		if _, ok := eff.Options["exclude"].([]any); !ok {
+			t.Fatalf("%s missing default exclude option", r.ID)
+		}
+		if eff.Options["useGitignore"] != false {
+			t.Fatalf("%s missing default useGitignore option", r.ID)
+		}
+	}
+	globalDraft := json.RawMessage(`{"schemaVersion":1,"useGitignore":true,"rules":{"max-file-lines":{"options":{"exclude":["generated/**"],"useGitignore":true}}}}`)
+	gView, err := s.Resolve(Params{Root: root, Scope: "global", Draft: globalDraft})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !gView.UseGitignore || gView.Sources["useGitignore"] != "global" {
+		t.Fatalf("unexpected global useGitignore: %v (%s)", gView.UseGitignore, gView.Sources["useGitignore"])
+	}
+	if _, err = s.Save(context.Background(), Params{Root: root, Scope: "global", Draft: globalDraft, Revision: gView.Revision}); err != nil {
+		t.Fatal(err)
+	}
+	pView, err := s.Resolve(Params{Root: root, Scope: "project", Draft: json.RawMessage(`{"schemaVersion":1,"useGitignore":false,"rules":{"max-file-lines":{"options":{"exclude":["vendor/**"]}}}}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pView.UseGitignore || pView.Sources["useGitignore"] != "project" {
+		t.Fatalf("project override did not disable useGitignore: %v (%s)", pView.UseGitignore, pView.Sources["useGitignore"])
+	}
+	mfl := pView.Effective["max-file-lines"]
+	if mfl.Options["useGitignore"] != true || mfl.Sources["options.useGitignore"] != "global" {
+		t.Fatalf("rule useGitignore not inherited from global: %+v", mfl)
+	}
+	excl, _ := mfl.Options["exclude"].([]any)
+	if len(excl) != 1 || excl[0] != "vendor/**" || mfl.Sources["options.exclude"] != "project" {
+		t.Fatalf("rule exclude not overridden by project: %+v", mfl)
 	}
 }

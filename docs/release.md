@@ -12,13 +12,13 @@ Both Macs also verify the helper architecture and version and run the [SwiftUI f
 
 Use an Ed25519 key pair dedicated to release signing. Configure the private key in PEM format in the GitHub Actions secret `FLOWCYLINT_SIGNING_KEY` and the public key in PEM format in the repository variable `FLOWCYLINT_VERIFY_KEY`. Never commit a signing key.
 
-RxCode expects the raw 32-byte Ed25519 public key encoded as Base64 in its `FLOWCYLINT_PUBLIC_KEY` build setting. Set the GitHub Actions variable of that name in the RxCode repository. Convert the same public PEM used for verification with OpenSSL 3 and check that the decoded value contains 32 bytes.
+RxCode expects the raw 32-byte Ed25519 public key encoded as Base64 in its `FLOWCYLINT_PUBLIC_KEY` build setting. Set the GitHub Actions variable of that name in the RxCode repository. Keep the default public key in RxCode’s `FlowcyLintInstallation.swift` in sync for local builds. Convert the same public PEM used for verification with OpenSSL 3 and check that the decoded value contains 32 bytes.
 
 ```sh
 openssl pkey -pubin -in public.pem -outform DER | tail -c 32 | openssl base64 -A
 ```
 
-A build without a release key supports local installation with `make install` in the flowcy-lint checkout.
+RxCode requires a trusted public key for downloads. It ignores legacy local builds and keeps the previous release active if verification fails.
 
 The publish job requires the full set of six archives and matching receipts. It signs the exact bytes of `manifest.json` using OpenSSL and verifies `manifest.sig` with the separately configured public key. It recomputes every archive digest, checks that the candidate is still the tip of main, tags that commit as `v<version>`, then publishes the verified files without rebuilding. Only the manifest, its detached 64-byte signature and the six zip archives are published.
 

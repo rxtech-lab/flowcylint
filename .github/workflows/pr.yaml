@@ -4,7 +4,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  checks:
     strategy:
       matrix:
         os: [ubuntu-24.04, macos-26]
@@ -28,3 +28,9 @@ jobs:
           node-version: 24
       - if: runner.os == 'macOS'
         run: bash scripts/check-providers.sh
+
+  test:
+    needs: checks
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "All pull request checks passed"

@@ -46,6 +46,7 @@ type Document struct {
 	Rules         map[string]Override `json:"rules,omitempty"`
 	AfterTurn     *bool               `json:"afterTurn,omitempty"`
 	Scheme        *string             `json:"scheme,omitempty"`
+	UseGitignore  *bool               `json:"useGitignore,omitempty"`
 	Exclude       []string            `json:"exclude,omitempty"`
 	Overrides     []Filter            `json:"overrides,omitempty"`
 	Baseline      []Filter            `json:"baseline,omitempty"`
@@ -57,9 +58,10 @@ type Policy struct {
 	Document  json.RawMessage     `json:"document"`
 	Effective map[string]Settings `json:"effective"`
 	Revision  string              `json:"revision"`
-	AfterTurn bool                `json:"afterTurn"`
-	Scheme    string              `json:"scheme"`
-	Exclude   []string            `json:"exclude"`
+	AfterTurn    bool                `json:"afterTurn"`
+	Scheme       string              `json:"scheme"`
+	UseGitignore bool                `json:"useGitignore"`
+	Exclude      []string            `json:"exclude"`
 	file      string
 	layers    []Document
 }
@@ -80,7 +82,7 @@ func (s Store) Resolve(q Params) (p Policy, err error) {
 		return p, errors.New("invalid policy scope")
 	}
 	p.Catalog = s.Catalog
-	p.Sources = map[string]string{"afterTurn": "catalog", "scheme": "catalog"}
+	p.Sources = map[string]string{"afterTurn": "catalog", "scheme": "catalog", "useGitignore": "catalog"}
 	p.Effective = map[string]Settings{}
 	for _, r := range s.Catalog {
 		v := Settings{r.DefaultEnabled, r.DefaultSeverity, map[string]any{}, map[string]string{"enabled": "catalog", "severity": "catalog"}}
@@ -133,6 +135,10 @@ func (p *Policy) merge(scope string, data []byte) error {
 		p.Scheme = *d.Scheme
 		p.Sources["scheme"] = scope
 	}
+	if d.UseGitignore != nil {
+		p.UseGitignore = *d.UseGitignore
+		p.Sources["useGitignore"] = scope
+	}
 	for _, pattern := range d.Exclude {
 		if !doublestar.ValidatePattern(pattern) {
 			return fmt.Errorf("invalid exclusion %q", pattern)
@@ -176,7 +182,7 @@ func (p *Policy) merge(scope string, data []byte) error {
 		if err := r.Validator.Validate(opts); err != nil {
 			return fmt.Errorf("%s options: %w", r.ID, err)
 		}
-		for _, name := range []string{"include", "allowedTrees", "requiredFiles", "forbiddenImports", "interfacePackages", "settingsLoaders", "functions", "exemptFunctions", "overrides"} {
+		for _, name := range []string{"include", "exclude", "allowedTrees", "requiredFiles", "forbiddenImports", "interfacePackages", "settingsLoaders", "functions", "exemptFunctions", "overrides"} {
 			patterns, _ := opts[name].([]any)
 			for _, item := range patterns {
 				if obj, ok := item.(map[string]any); ok {
