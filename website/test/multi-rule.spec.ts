@@ -74,6 +74,8 @@ test("a JSON error in one rule does not block another rule or lose its edits", a
   await editOptions(page, "naming", '{"presets":{"typescript":{"files":"snake_case"}}}');
   await editOptions(page, "max-file-lines", '{"maxLines":');
   await run.click();
+  await expect(results.locator(".diag-pill")).toHaveText("2", { timeout: 15000 });
+  await results.locator(".diag-pill").hover();
   await expect(results.getByRole("alert")).toBeVisible();
   await expect(results).toContainText("max-file-lines");
   await expect(results).toContainText("user_name.ts", { timeout: 15000 });

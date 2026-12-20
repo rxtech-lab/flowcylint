@@ -131,6 +131,7 @@ export default function Playground({ rule, source, catalog, requested = false }:
   const [editFile, setEditFile] = useState<"new" | "rename" | null>(null);
   const [installing, setInstalling] = useState(false);
   const [outcomes, setOutcomes] = useState<RuleOutcome[] | null>(null);
+  const [diagOpen, setDiagOpen] = useState(false);
   const [running, setRunning] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [message, setMessage] = useState("");
@@ -167,6 +168,7 @@ export default function Playground({ rule, source, catalog, requested = false }:
 
   function clearResults() {
     setOutcomes(null);
+    setDiagOpen(false);
   }
 
   function updateOptions(target: Rule, text: string) {
@@ -299,6 +301,7 @@ export default function Playground({ rule, source, catalog, requested = false }:
       endColumn: typeof issue.range?.end?.character === "number" ? issue.range.end.character + 1 : undefined,
       severity: issue.severity?.toLowerCase() === "warning" ? "warning" : "error",
     }));
+  const totalProblems = allErrors.length + allIssues.length;
   const optionsValid = isValidJSONObject(activeOptions);
 
   return <div className="play-shell">
@@ -404,6 +407,66 @@ export default function Playground({ rule, source, catalog, requested = false }:
           <div className="head-left">
             <strong>{activeFile}</strong>
             <span className="lang-pill">{fileBadge(activeFile)}</span>
+            {outcomes && (
+              <div
+                className={"diagnostics" + (diagOpen ? " open" : "")}
+                aria-live="polite"
+                onMouseLeave={() => setDiagOpen(false)}
+              >
+                <button
+                  type="button"
+                  className={"diag-pill " + (totalProblems > 0 ? "err" : "clean")}
+                  aria-expanded={diagOpen}
+                  aria-label={totalProblems > 0
+                    ? `${totalProblems} ${totalProblems === 1 ? "error" : "errors"}`
+                    : "No findings"}
+                  onClick={() => setDiagOpen(open => !open)}
+                >
+                  {totalProblems > 0 ? <CircleAlert size={13} /> : <CircleCheck size={13} />}
+                  <span>{totalProblems}</span>
+                </button>
+                <div className="diag-popover" role="region" aria-label="Lint diagnostics">
+                  {totalProblems === 0 ? (
+                    <div className="diag-clean">
+                      <CircleCheck size={15} />
+                      <span>No findings</span>
+                      <span className="play-hint">
+                        Checked {outcomes.length} {outcomes.length === 1 ? "rule" : "rules"} across {Object.keys(files).length} {Object.keys(files).length === 1 ? "file" : "files"}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="diag-list">
+                      {allErrors.map(entry => (
+                        <div className="diag-alert" role="alert" key={"err-" + entry.ruleId}>
+                          <CircleAlert size={15} />
+                          <span className="diag-rule">{entry.ruleId}</span>
+                          <span className="diag-msg">{entry.error}</span>
+                        </div>
+                      ))}
+                      {orderedIssues.map(({ ruleId, issue }, i) => {
+                        const line = issue.range?.start?.line;
+                        const loc = issue.path + (typeof line === "number" && Number.isInteger(line) ? ":" + (line + 1) : "");
+                        const inActive = issue.path === activeFile;
+                        return (
+                          <div className={"diag-item" + (inActive ? " current" : "")} key={ruleId + "-" + i}>
+                            <CircleAlert size={15} />
+                            <span className="diag-rule">{ruleId}</span>
+                            {Object.hasOwn(files, issue.path) ? (
+                              <button type="button" className="diag-loc" onClick={() => { jumpToIssue(issue); setDiagOpen(false); }}>
+                                {loc}
+                              </button>
+                            ) : (
+                              <span className="diag-loc-static">{loc || "workspace"}</span>
+                            )}
+                            <span className="diag-msg">{issue.message}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
           <div className="head-actions">
             <button className="icon" aria-label="Rename file" title="Rename file" disabled={running}
@@ -426,46 +489,6 @@ export default function Playground({ rule, source, catalog, requested = false }:
             </button>
           </div>
         </div>
-        {outcomes && (
-          <section className={"diagnostics" + (allErrors.length === 0 && allIssues.length === 0 ? " clean" : "")} aria-live="polite">
-            {allErrors.length === 0 && allIssues.length === 0 ? (
-              <div className="diag-clean">
-                <CircleCheck size={15} />
-                <span>No findings</span>
-                <span className="play-hint">
-                  Checked {outcomes.length} {outcomes.length === 1 ? "rule" : "rules"} across {Object.keys(files).length} {Object.keys(files).length === 1 ? "file" : "files"}
-                </span>
-              </div>
-            ) : (
-              <div className="diag-list">
-                {allErrors.map(entry => (
-                  <div className="diag-alert" role="alert" key={"err-" + entry.ruleId}>
-                    <CircleAlert size={15} />
-                    <span className="diag-rule">{entry.ruleId}</span>
-                    <span className="diag-msg">{entry.error}</span>
-                  </div>
-                ))}
-                {orderedIssues.map(({ ruleId, issue }, i) => {
-                  const line = issue.range?.start?.line;
-                  const loc = issue.path + (typeof line === "number" && Number.isInteger(line) ? ":" + (line + 1) : "");
-                  const inActive = issue.path === activeFile;
-                  return (
-                    <div className={"diag-item" + (inActive ? " current" : "")} key={ruleId + "-" + i}>
-                      <CircleAlert size={15} />
-                      <span className="diag-rule">{ruleId}</span>
-                      {Object.hasOwn(files, issue.path) ? (
-                        <button type="button" className="diag-loc" onClick={() => jumpToIssue(issue)}>{loc}</button>
-                      ) : (
-                        <span className="diag-loc-static">{loc || "workspace"}</span>
-                      )}
-                      <span className="diag-msg">{issue.message}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        )}
         <div className="monaco-wrap">
           <CodeEditor
             path={activeFile}
