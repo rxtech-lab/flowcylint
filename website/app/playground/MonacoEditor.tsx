@@ -110,6 +110,7 @@ export default function MonacoEditor({ path, value, onChange, readOnly, line, la
       scrollbar: { alwaysConsumeMouseWheel: false, verticalScrollbarSize: 8 },
       wordWrap: "on", lineNumbersMinChars: 3, lineDecorationsWidth: 12,
       padding: { top: 14, bottom: 14 }, renderLineHighlightOnlyWhenFocus: true,
+      fixedOverflowWidgets: true, hover: { above: false },
       fontFamily: resolvedMonoFont(),
       fontSize: matchMedia("(pointer: coarse)").matches ? 16 : 14,
       lineHeight: 23, tabSize: 2,
@@ -168,6 +169,7 @@ export default function MonacoEditor({ path, value, onChange, readOnly, line, la
     for (const marker of markers) {
       const range = resolveRange(model, marker);
       const isWarning = marker.severity === "warning";
+      const lineEmpty = model.getLineFirstNonWhitespaceColumn(range.startLineNumber) === 0;
       modelMarkers.push({
         ...range,
         source: marker.ruleId,
@@ -180,7 +182,7 @@ export default function MonacoEditor({ path, value, onChange, readOnly, line, la
           isWholeLine: true,
           className: isWarning ? "editor-warn-line" : "editor-error-line",
           linesDecorationsClassName: isWarning ? "editor-warn-gutter" : "editor-error-gutter",
-          hoverMessage: { value: "**" + marker.ruleId + "**: " + marker.message },
+          ...(lineEmpty ? { hoverMessage: { value: "**" + marker.ruleId + "**: " + marker.message } } : {}),
         },
       });
     }

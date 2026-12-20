@@ -79,13 +79,23 @@ for (const mobile of [false, true]) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await checkHighlighting(page);
     await page.getByRole("button", { name: "Run lint" }).click();
-    const diag = page.locator(".code-pane .diagnostics");
-    await expect(diag).toContainText("4 lines exceeds", { timeout: 15000 });
+    const diag = page.locator(".code-pane .pane-head .diagnostics");
+    await expect(diag.locator(".diag-pill")).toHaveText("1", { timeout: 15000 });
+    await expect(diag.locator(".diag-popover")).toBeHidden();
     await expect(page.locator(".code-pane .monaco-editor .editor-error-line")).toBeVisible();
-    const diagBox = await diag.boundingBox();
-    const editorBox = await page.locator(".code-pane .monaco-wrap").boundingBox();
-    expect(diagBox!.y + diagBox!.height).toBeLessThanOrEqual(editorBox!.y + 1);
     await checkLayout(page, "playground" + suffix);
+    if (!mobile) {
+      await diag.locator(".diag-pill").hover();
+      await expect(diag.locator(".diag-popover")).toBeVisible();
+      await expect(diag.locator(".diag-popover")).toContainText("4 lines exceeds");
+      await page.locator(".code-pane .monaco-editor .view-line").nth(3).locator("span").first().hover();
+      const monacoHover = page.locator(".monaco-hover:visible");
+      await expect(monacoHover).toContainText("4 lines exceeds");
+      const headBox = await page.locator(".code-pane .pane-head").boundingBox();
+      const hoverBox = await monacoHover.boundingBox();
+      expect(hoverBox!.y).toBeGreaterThanOrEqual(headBox!.y + headBox!.height - 1);
+      if (screenshots) await page.screenshot({ path: screenshots + "/playground-hover.png", animations: "disabled" });
+    }
   });
 }
 
@@ -137,20 +147,26 @@ test("search resets pagination, survives reload and offers a verified WASM downl
 test("run a real plugin, edit virtual files, validate options and re-run", async ({ page }) => {
   await page.goto("/playground");
   const run = page.getByRole("button", { name: "Run lint" });
+  const diag = page.locator(".code-pane .diagnostics");
   await run.click();
-  await expect(page.getByText(/4 lines exceeds/)).toBeVisible();
+  await expect(diag.locator(".diag-pill")).toHaveText("1");
+  await expect(diag).toContainText(/4 lines exceeds/);
   await replaceEditorText(page, "File contents", "// short");
   await run.click();
-  await expect(page.getByText("No findings")).toBeVisible();
+  await expect(diag.locator(".diag-pill")).toHaveText("0");
+  await expect(diag).toContainText("No findings");
   await page.getByLabel("Add file").click();
   await page.getByLabel("File path").fill("src/lib.ts");
   await page.getByRole("button", { name: "Add file" }).last().click();
   await replaceEditorText(page, "File contents", "a\nb\nc\nd\ne");
   await run.click();
-  await expect(page.getByText(/5 lines exceeds/)).toBeVisible();
+  await expect(diag.locator(".diag-pill")).toHaveText("1");
+  await expect(diag).toContainText(/5 lines exceeds/);
   await replaceEditorText(page, "Rule options", '{"maxLines":0}');
   await run.click();
-  await expect(page.locator(".diagnostics").getByRole("alert")).toContainText("maxLines");
+  await expect(diag.locator(".diag-pill")).toHaveText("1");
+  await diag.locator(".diag-pill").hover();
+  await expect(diag.getByRole("alert")).toContainText("maxLines");
 });
 
 test("the other portable rules produce diagnostics from their virtual projects", async ({ page }) => {
