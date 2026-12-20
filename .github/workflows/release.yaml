@@ -1,12 +1,9 @@
 name: Release
 on:
-  push:
-    branches: [main]
+  # Create a new release invokes this workflow on manual dispatch from main.
+  workflow_call:
 permissions:
   contents: read
-concurrency:
-  group: create-release-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
   candidate:
@@ -30,6 +27,10 @@ jobs:
           dry_run: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - if: steps.next.outputs.new_release_version == ''
+        run: |
+          echo "::notice::No releasable commits found since the last release; skipping packaging and publishing."
+          echo "No releasable commits found since the last release." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-go@v7
         if: steps.next.outputs.new_release_version != ''
         with:
@@ -41,6 +42,7 @@ jobs:
           make lint
           python3 -B scripts/registry_test.py
           python3 -B scripts/release_test.py
+          python3 -B scripts/homebrew_test.py
           echo "catalog=$(bin/flowcylint version | jq -er .catalog)" >> "$GITHUB_OUTPUT"
           tar cf guests.tar rules/*/rule.wasm
       - uses: actions/upload-artifact@v7
@@ -140,6 +142,7 @@ jobs:
   publish:
     outputs:
       configured: ${{ steps.cloudflare.outputs.configured }}
+      homebrew_configured: ${{ steps.homebrew.outputs.configured }}
     needs: [candidate, package, website]
     runs-on: ubuntu-24.04
     permissions:
@@ -203,6 +206,17 @@ jobs:
             echo "Cloudflare deployment pending. Use the registry-site artifact from this run." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Check Homebrew tap configuration
+        id: homebrew
+        env:
+          CONFIGURED: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
+        run: |
+          echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
+          if [[ "$CONFIGURED" != true ]]; then
+            echo "::warning::Homebrew tap update skipped. Set HOMEBREW_TAP_TOKEN to publish Formula/flowcylint.rb automatically. See docs/release.md."
+            echo "Homebrew tap update pending. Configure HOMEBREW_TAP_TOKEN to publish automatically." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   deploy:
     needs: publish
     if: needs.publish.outputs.configured == 'true'
@@ -226,3 +240,38 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npm run deploy
+
+  homebrew:
+    needs: [candidate, publish]
+    if: needs.publish.outputs.homebrew_configured == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.candidate.outputs.version }}
+      TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO || 'rxtech-lab/homebrew-tap' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ env.TAP_REPO }}
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: homebrew-tap
+      - name: Generate and publish Homebrew formula
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "v$VERSION" --pattern manifest.json --dir .
+          python3 -B scripts/homebrew.py \
+            --manifest manifest.json \
+            --repo "$GITHUB_REPOSITORY" \
+            --output homebrew-tap/Formula/flowcylint.rb
+          cd homebrew-tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/flowcylint.rb
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(formula): bump flowcylint to v$VERSION"
+            git push
+          fi

@@ -23,6 +23,7 @@ jobs:
           make test
           make lint
           python3 -B scripts/release_test.py
+          python3 -B scripts/homebrew_test.py
       - uses: actions/setup-node@v7
         with:
           node-version: 24
