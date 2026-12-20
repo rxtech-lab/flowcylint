@@ -107,7 +107,7 @@ func (s Store) Resolve(q Params) (p Policy, err error) {
 			e    error
 		)
 		if scope == "project" && q.FS != nil {
-			file, e = readFS(q.FS, ".rxcode/lint.yaml")
+			file, e = readFS(q.FS, filepath.ToSlash(s.path(".", "project")))
 		} else {
 			file, e = read(s.path(q.Root, scope))
 		}

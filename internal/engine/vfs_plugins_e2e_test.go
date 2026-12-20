@@ -11,7 +11,7 @@ import (
 func TestVFSE2EPluginMaxFileLines(t *testing.T) {
 	fsys := vfsFromMap(map[string]string{
 		".gitignore": "ignored/\n",
-		".rxcode/lint.yaml": "" +
+		".flowcycode/lint.yaml": "" +
 			"schemaVersion: 1\n" +
 			"rules:\n" +
 			"  max-file-lines:\n" +
