@@ -20,8 +20,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	sdk "flowcylint/sdk/v1"
-	"flowcylint/sdk/v1/gofacts"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
+	"github.com/rxtech-lab/flowcylint/sdk/v1/gofacts"
 )
 
 type packageError struct {

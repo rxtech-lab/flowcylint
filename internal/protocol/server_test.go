@@ -3,9 +3,9 @@ package protocol
 import (
 	"context"
 	"encoding/json"
-	catalog "flowcylint"
-	"flowcylint/internal/engine"
-	"flowcylint/internal/policy"
+	catalog "github.com/rxtech-lab/flowcylint"
+	"github.com/rxtech-lab/flowcylint/internal/engine"
+	"github.com/rxtech-lab/flowcylint/internal/policy"
 	"io"
 	"os"
 	"path/filepath"

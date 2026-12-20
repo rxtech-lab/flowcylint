@@ -19,6 +19,8 @@ type Range struct {
 type File struct {
 	Path  string `json:"path"`
 	Lines int    `json:"lines"`
+	// Content is populated only for plugins requesting the file.content fact.
+	Content string `json:"content,omitempty"`
 }
 type Root struct {
 	Path     string         `json:"path"`

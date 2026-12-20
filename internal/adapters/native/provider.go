@@ -7,7 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flowcylint/internal/adapters/roots"
+	"github.com/rxtech-lab/flowcylint/internal/adapters/roots"
 	"fmt"
 	"os"
 	"os/exec"
@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	sdk "flowcylint/sdk/v1"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 )
 
 type provider struct{ root, tool string }

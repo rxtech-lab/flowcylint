@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	catalog "flowcylint"
-	wire "flowcylint/internal/lsp"
-	sdk "flowcylint/sdk/v1"
+	catalog "github.com/rxtech-lab/flowcylint"
+	wire "github.com/rxtech-lab/flowcylint/internal/lsp"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 )
 
 // Use the test binary as a real framed stdio server. Each file contains

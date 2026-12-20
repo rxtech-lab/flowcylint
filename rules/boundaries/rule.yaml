@@ -1,4 +1,5 @@
 id: boundaries
+description: Check parameters at application boundaries across Swift, Python, JavaScript and TypeScript.
 interfaceVersion: 1
 languages:
 - swift

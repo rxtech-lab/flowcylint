@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"flowcylint/internal/adapters/code"
-	sdk "flowcylint/sdk/v1"
+	"github.com/rxtech-lab/flowcylint/internal/adapters/code"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 )
 
 func TestRequiredConfiguration(t *testing.T) {

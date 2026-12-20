@@ -2,8 +2,8 @@ package engine
 
 import (
 	"context"
-	catalog "flowcylint"
-	"flowcylint/internal/policy"
+	catalog "github.com/rxtech-lab/flowcylint"
+	"github.com/rxtech-lab/flowcylint/internal/policy"
 	"os"
 	"path/filepath"
 	"strings"

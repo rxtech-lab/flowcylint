@@ -2,7 +2,7 @@ package engine
 
 import (
 	_ "embed"
-	"flowcylint/sdk/v1"
+	"github.com/rxtech-lab/flowcylint/sdk/v1"
 	"io/fs"
 	"os"
 	"path"

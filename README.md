@@ -8,6 +8,20 @@ Download the zip for your operating system and processor from [GitHub Releases](
 
 In RxCode, open a project's lint settings and choose **Download from GitHub**. RxCode downloads the compatible macOS archive, verifies the release signature and checksum, and checks both executables before switching versions. Choose **Update to Latest** to check for a newer compatible release.
 
+## Find and install rules
+
+Browse the [rule registry](https://lint.flowcy.dev) to inspect inputs, download a WebAssembly module or try a portable rule on virtual files. In RxCode, open **Rule Registry…** in lint settings to search, add a source or install a rule in the selected scope.
+
+From a project directory, run these commands to search the official registry and pin a rule in the project policy.
+
+```sh
+flowcylint registry search --query naming
+flowcylint registry install --rule naming
+flowcylint check
+```
+
+Bundled rules work offline. When a saved policy needs a missing plugin, the runner fetches and caches it automatically. The [plugin guide](docs/plugins.md) covers GitHub releases, custom registries, the public SDK and a working example.
+
 ## Build from source
 
 From the `flowcy-lint` directory, use Go **1.26.3** and Make. On macOS, `make all` also builds the Swift helper with Swift 6.2 or later. Use `make runner` for the Go executable alone.
@@ -161,6 +175,6 @@ make lint
 
 `make test` builds the WebAssembly rules and runs the Go tests. `make lint` builds the CLI and checks this tree with the project policy. Some provider fixtures require the tools listed in [the provider script](scripts/check-providers.sh).
 
-Each rule lives under [rules/](rules/) with a `rule.yaml` manifest and an `options.schema.json` schema for validation and editor controls. Register new rules in [catalog.txt](catalog.txt). The host supplies facts through [the versioned SDK](sdk/v1/) and runs each embedded module with a deadline. RxCode uses `flowcylint serve --stdio` for [newline-delimited JSON-RPC](internal/protocol/server.go).
+Bundled rules live under [rules/](rules/) with a `rule.yaml` manifest and an `options.schema.json` schema for validation and editor controls. Register bundled modules in [catalog.txt](catalog.txt). Third-party plugins can use [the versioned SDK](sdk/v1/) and publish independently. RxCode uses `flowcylint serve --stdio` for [newline-delimited JSON-RPC](internal/protocol/server.go).
 
-See [release automation](docs/release.md) for native archives, signing configuration and verification.
+See [release automation](docs/release.md) for native archives, signing, local website checks and Cloudflare deployment.

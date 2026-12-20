@@ -1,7 +1,7 @@
 // Package swiftfacts describes version 1 of flowcylint-swift's graph.
 package swiftfacts
 
-import sdk "flowcylint/sdk/v1"
+import sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 
 type Site struct {
 	Path   string    `json:"path"`

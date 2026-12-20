@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"flowcylint/internal/yamlutil"
+	"github.com/rxtech-lab/flowcylint/internal/yamlutil"
 )
 
 func (s Store) path(root, scope string) string {

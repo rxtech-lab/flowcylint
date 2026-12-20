@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf16"
 
-	sdk "flowcylint/sdk/v1"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 )
 
 type swiftDecl struct {

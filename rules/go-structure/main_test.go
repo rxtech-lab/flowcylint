@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowcylint/internal/adapters/code"
-	sdk "flowcylint/sdk/v1"
+	"github.com/rxtech-lab/flowcylint/internal/adapters/code"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 )
 
 func inspect(t *testing.T, files map[string]string, options map[string]any) sdk.Output {

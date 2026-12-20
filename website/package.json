@@ -1,0 +1,32 @@
+{
+  "name": "flowcylint-registry",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "prepare-host": "GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -buildvcs=false -mod=readonly -trimpath -ldflags='-s -w -buildid=' -o public/prepare.wasm ./prepare",
+    "dev": "npm run prepare-host && node --import tsx dev.ts",
+    "build": "npm run prepare-host && next build",
+    "start": "wrangler dev",
+    "deploy": "wrangler pages deploy out --project-name flowcylint-registry --branch main && wrangler deploy",
+    "check": "tsc --noEmit && node --import tsx --test test/*.test.ts",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "@bjorn3/browser_wasi_shim": "0.4.2",
+    "geist": "1.10.0",
+    "lucide-react": "1.94.0",
+    "monaco-editor": "0.58.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "wrangler": "4.176.0"
+  }
+}

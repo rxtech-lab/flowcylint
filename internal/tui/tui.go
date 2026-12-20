@@ -3,9 +3,9 @@ package tui
 import (
 	"context"
 	"encoding/json"
-	"flowcylint/internal/engine"
-	"flowcylint/internal/policy"
-	"flowcylint/internal/yamlutil"
+	"github.com/rxtech-lab/flowcylint/internal/engine"
+	"github.com/rxtech-lab/flowcylint/internal/policy"
+	"github.com/rxtech-lab/flowcylint/internal/yamlutil"
 	"fmt"
 	tea "github.com/charmbracelet/bubbletea"
 	"sort"
@@ -48,7 +48,7 @@ func (m *model) reload() error {
 	if err != nil {
 		return err
 	}
-	m.p = p
+	m.setPolicy(p)
 	if m.q.Revision == "" {
 		m.q.Revision = p.Revision
 	}
@@ -307,7 +307,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			var p policy.Policy
 			p, err = m.e.Store.Save(ctx, m.q.Params)
 			if err == nil {
-				m.p = p
+				m.setPolicy(p)
 				m.q.Draft = nil
 				m.q.Revision = p.Revision
 				m.message = "Saved"

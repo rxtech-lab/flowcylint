@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"flowcylint/sdk/v1/swiftfacts"
+	"github.com/rxtech-lab/flowcylint/sdk/v1/swiftfacts"
 )
 
 type Client struct {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	catalog "flowcylint"
+	catalog "github.com/rxtech-lab/flowcylint"
 )
 
 func write(t *testing.T, path, value string) {

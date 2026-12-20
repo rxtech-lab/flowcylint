@@ -1,4 +1,5 @@
 id: go-structure
+description: Check Go declarations, dependencies, documentation and package boundaries.
 interfaceVersion: 1
 languages:
 - go

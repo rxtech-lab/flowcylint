@@ -14,7 +14,7 @@ import (
 	"strings"
 	"text/scanner"
 
-	sdk "flowcylint/sdk/v1"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 )
 
 func Discover(root string, files []sdk.File) []sdk.Root {

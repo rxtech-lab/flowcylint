@@ -11,10 +11,10 @@ import (
 	"slices"
 	"time"
 
-	catalog "flowcylint"
-	"flowcylint/internal/adapters/roots"
-	wire "flowcylint/internal/lsp"
-	sdk "flowcylint/sdk/v1"
+	catalog "github.com/rxtech-lab/flowcylint"
+	"github.com/rxtech-lab/flowcylint/internal/adapters/roots"
+	wire "github.com/rxtech-lab/flowcylint/internal/lsp"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 )
 
 type document struct {

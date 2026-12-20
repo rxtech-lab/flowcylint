@@ -1,4 +1,5 @@
 id: max-folder-files
+description: Limit the number of files directly inside each folder.
 interfaceVersion: 1
 languages: []
 module: rule.wasm

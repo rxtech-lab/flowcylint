@@ -8,8 +8,8 @@ import (
 	"os"
 	"strings"
 
-	sdk "flowcylint/sdk/v1"
-	"flowcylint/sdk/v1/gofacts"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
+	"github.com/rxtech-lab/flowcylint/sdk/v1/gofacts"
 )
 
 // Configuration inspects only files already selected by the host. The

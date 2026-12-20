@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	sdk "flowcylint/sdk/v1"
-	f "flowcylint/sdk/v1/swiftfacts"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
+	f "github.com/rxtech-lab/flowcylint/sdk/v1/swiftfacts"
 )
 
 func graph() f.Graph {

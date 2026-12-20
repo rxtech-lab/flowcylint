@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	sdk "flowcylint/sdk/v1"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 )
 
 func classify(r sdk.Root, name string, dir bool) kind {

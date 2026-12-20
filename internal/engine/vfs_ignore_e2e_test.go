@@ -8,7 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"flowcylint/internal/policy"
+	"github.com/rxtech-lab/flowcylint/internal/policy"
 )
 
 func TestVFSE2EGitignorePatternsAndNegations(t *testing.T) {

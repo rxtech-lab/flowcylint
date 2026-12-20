@@ -5,8 +5,8 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/json"
-	"flowcylint/internal/yamlutil"
 	"fmt"
+	"github.com/rxtech-lab/flowcylint/internal/yamlutil"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"strings"
 )
@@ -27,6 +27,7 @@ type Diagnostics struct {
 
 type Rule struct {
 	Diagnostics      *Diagnostics       `json:"-"`
+	Description      string             `json:"description"`
 	ID               string             `json:"id"`
 	InterfaceVersion int                `json:"interfaceVersion"`
 	Languages        []string           `json:"languages"`
@@ -92,13 +93,8 @@ func Load() ([]Rule, string, error) {
 				return nil, "", fmt.Errorf("duplicate rule %s", r.ID)
 			}
 			seen[r.ID] = true
-			compiler := jsonschema.NewCompiler()
-			url := "https://flowcy.dev/rules/" + r.ID + "/options.schema.json"
-			if err = compiler.AddResource(url, r.Schema); err != nil {
+			if err = r.Compile(); err != nil {
 				return nil, "", err
-			}
-			if r.Validator, err = compiler.Compile(url); err != nil {
-				return nil, "", fmt.Errorf("%s: %w", r.ID, err)
 			}
 			rules = append(rules, r)
 		}
@@ -131,4 +127,38 @@ func (r *Rule) specialize(d *Diagnostics) error {
 	field["enum"], field["default"] = names, names[0]
 	r.LSP = map[string]any{"provider": names[0], "providerOption": "server", "capabilities": []any{"diagnosticProvider", "publishDiagnostics"}}
 	return nil
+}
+
+// Compile prepares an option validator. Plugin schemas must be self-contained.
+// In particular, a remote $ref cannot read files from the host.
+func (r *Rule) Compile() error {
+	if r.InterfaceVersion != 1 || r.ID == "" || r.Schema["type"] != "object" ||
+		(r.DefaultSeverity != "error" && r.DefaultSeverity != "warning") {
+		return fmt.Errorf("incompatible manifest for %q", r.ID)
+	}
+	compiler := jsonschema.NewCompiler()
+	compiler.UseLoader(jsonschema.SchemeURLLoader{})
+	url := "https://flowcy.dev/rules/" + r.ID + "/options.schema.json"
+	if err := compiler.AddResource(url, r.Schema); err != nil {
+		return err
+	}
+	schema, err := compiler.Compile(url)
+	if err != nil {
+		return fmt.Errorf("%s: %w", r.ID, err)
+	}
+	r.Validator = schema
+	return nil
+}
+
+// Defaults returns the top-level option defaults advertised by the plugin.
+func (r Rule) Defaults() map[string]any {
+	options := map[string]any{}
+	props, _ := r.Schema["properties"].(map[string]any)
+	for name, prop := range props {
+		def, _ := prop.(map[string]any)
+		if value, ok := def["default"]; ok {
+			options[name] = value
+		}
+	}
+	return options
 }

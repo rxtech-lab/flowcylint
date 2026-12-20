@@ -12,11 +12,11 @@ import (
 	"testing"
 	"testing/fstest"
 
-	catalog "flowcylint"
-	wire "flowcylint/internal/lsp"
-	"flowcylint/internal/policy"
-	sdk "flowcylint/sdk/v1"
-	"flowcylint/sdk/v1/swiftfacts"
+	catalog "github.com/rxtech-lab/flowcylint"
+	wire "github.com/rxtech-lab/flowcylint/internal/lsp"
+	"github.com/rxtech-lab/flowcylint/internal/policy"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
+	"github.com/rxtech-lab/flowcylint/sdk/v1/swiftfacts"
 )
 
 // TestMain lets the test binary serve as a self-contained stub for subprocess

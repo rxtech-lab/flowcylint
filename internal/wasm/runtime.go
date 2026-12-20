@@ -1,15 +1,16 @@
-// Package wasm executes the embedded guests without filesystem or network imports.
+// Package wasm executes WASI guests without filesystem or network imports.
 package wasm
 
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
 
-	"flowcylint/sdk/v1"
+	"github.com/rxtech-lab/flowcylint/sdk/v1"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
@@ -42,13 +43,15 @@ func (h *Host) Call(ctx context.Context, id string, code []byte, in sdk.Input) (
 	if ctx.Err() != nil {
 		return out, ctx.Err()
 	}
-	m, ok := h.modules.Load(id)
+	// The same ID can refer to different sources or releases in one host.
+	key := sha256.Sum256(code)
+	m, ok := h.modules.Load(key)
 	if !ok {
 		compiled, e := h.runtime.CompileModule(ctx, code)
 		if e != nil {
 			return out, e
 		}
-		m, ok = h.modules.LoadOrStore(id, compiled)
+		m, ok = h.modules.LoadOrStore(key, compiled)
 		if ok {
 			compiled.Close(ctx)
 		}
@@ -58,7 +61,7 @@ func (h *Host) Call(ctx context.Context, id string, code []byte, in sdk.Input) (
 	if e != nil {
 		return out, e
 	}
-	var stdout, stderr bytes.Buffer
+	stdout, stderr := outputBuffer{limit: 16 << 20}, outputBuffer{limit: 64 << 10}
 	cfg := wazero.NewModuleConfig().WithName("").WithStdin(bytes.NewReader(payload)).WithStdout(&stdout).WithStderr(&stderr)
 	instance, e := h.runtime.InstantiateModule(ctx, m.(wazero.CompiledModule), cfg)
 	if instance != nil {
@@ -67,11 +70,28 @@ func (h *Host) Call(ctx context.Context, id string, code []byte, in sdk.Input) (
 	if ctx.Err() != nil {
 		return out, ctx.Err()
 	}
-	if e != nil {
-		return out, fmt.Errorf("%w %s", e, stderr.String())
+	if stdout.overflow || stderr.overflow {
+		return out, fmt.Errorf("plugin %s exceeded output limits", id)
 	}
-	if err = json.Unmarshal(stdout.Bytes(), &out); err != nil {
+	if e != nil {
+		return out, fmt.Errorf("%w %s", e, stderr.buf.String())
+	}
+	if err = json.Unmarshal(stdout.buf.Bytes(), &out); err != nil {
 		return out, fmt.Errorf("invalid guest output: %w", err)
 	}
 	return out, nil
+}
+
+type outputBuffer struct {
+	buf      bytes.Buffer
+	limit    int
+	overflow bool
+}
+
+func (b *outputBuffer) Write(p []byte) (int, error) {
+	if len(p) > b.limit-b.buf.Len() {
+		b.overflow = true
+		return 0, errors.New("WASM output limit exceeded")
+	}
+	return b.buf.Write(p)
 }

@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
-	catalog "flowcylint"
-	"flowcylint/internal/engine"
-	"flowcylint/internal/policy"
-	"flowcylint/internal/protocol"
-	"flowcylint/internal/tui"
 	"fmt"
+	catalog "github.com/rxtech-lab/flowcylint"
+	"github.com/rxtech-lab/flowcylint/internal/engine"
+	"github.com/rxtech-lab/flowcylint/internal/policy"
+	"github.com/rxtech-lab/flowcylint/internal/protocol"
+	"github.com/rxtech-lab/flowcylint/internal/tui"
 	"os"
 	"os/signal"
 	"runtime"
@@ -31,7 +31,7 @@ func main() {
 }
 func run(args []string) (int, error) {
 	if len(args) == 0 {
-		return 2, errors.New("usage: flowcylint check | tui | serve --stdio | version | policy")
+		return 2, errors.New("usage: flowcylint check | tui | serve --stdio | version | policy | registry")
 	}
 	rules, hash, err := catalog.Load()
 	if err != nil {
@@ -48,6 +48,9 @@ func run(args []string) (int, error) {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	if args[0] == "registry" {
+		return registryCommand(ctx, store, args[1:], enc)
+	}
 	var q engine.Query
 	f := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	f.StringVar(&q.Root, "root", ".", "workspace directory")
@@ -72,7 +75,7 @@ func run(args []string) (int, error) {
 		q.TimeoutMS = max(1, int(perRule.Milliseconds()))
 	}
 	if args[0] == "policy" {
-		p, err := store.Resolve(q.Params)
+		p, err := store.ResolveContext(ctx, q.Params)
 		if err != nil {
 			return 2, err
 		}

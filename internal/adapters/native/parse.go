@@ -7,7 +7,7 @@ import (
 	"os"
 	"unicode/utf16"
 
-	sdk "flowcylint/sdk/v1"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 )
 
 type location struct{ Row, Column int }

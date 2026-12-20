@@ -1,0 +1,9 @@
+id: no-todo
+description: Find unfinished work in source files.
+interfaceVersion: 1
+languages: ["*"]
+module: rule.wasm
+optionsSchema: options.schema.json
+defaultSeverity: warning
+defaultEnabled: true
+facts: [file.content]

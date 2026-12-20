@@ -7,12 +7,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flowcylint/internal/engine"
-	"flowcylint/internal/split"
-	"flowcylint/internal/yamlutil"
-	"flowcylint/sdk/v1"
 	"fmt"
+	"github.com/rxtech-lab/flowcylint/internal/engine"
+	"github.com/rxtech-lab/flowcylint/internal/policy"
+	"github.com/rxtech-lab/flowcylint/internal/split"
+	"github.com/rxtech-lab/flowcylint/internal/yamlutil"
+	"github.com/rxtech-lab/flowcylint/sdk/v1"
 	"io"
+	"strings"
 	"sync"
 	"time"
 )
@@ -23,6 +25,7 @@ type request struct {
 	Method  string          `json:"method"`
 	Params  struct {
 		engine.Query
+		policy.RegistryParams
 		Source string `json:"source"`
 		Path   string `json:"path"`
 		Limit  int    `json:"limit"`
@@ -99,7 +102,9 @@ func Serve(ctx context.Context, e *engine.Engine, in io.Reader, out io.Writer, v
 			case "schema":
 				result = e.Store.Catalog
 			case "policy", "validate", "effective":
-				result, err = e.Store.Resolve(p.Params)
+				result, err = e.Store.ResolveContext(reqCtx, p.Params)
+			case "registry/search", "registry/sources", "registry/add", "registry/remove", "registry/install":
+				result, err = e.Store.Registry(reqCtx, strings.TrimPrefix(r.Method, "registry/"), p.Params, p.RegistryParams)
 			case "policy/format":
 				var data []byte
 				data, err = yamlutil.FromJSON(p.Draft)

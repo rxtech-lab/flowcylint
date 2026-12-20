@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"flowcylint/internal/lsp"
+	"github.com/rxtech-lab/flowcylint/internal/lsp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	sdk "flowcylint/sdk/v1"
-	"flowcylint/sdk/v1/swiftfacts"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
+	"github.com/rxtech-lab/flowcylint/sdk/v1/swiftfacts"
 )
 
 // Stand in for SourceKit-LSP with a framed, stateful child. The client has

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	sdk "flowcylint/sdk/v1"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 )
 
 func TestSwiftTargetPathAfterNestedDependency(t *testing.T) {

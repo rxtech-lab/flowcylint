@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	sdk "flowcylint/sdk/v1"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 )
 
 func TestThreshold(t *testing.T) {
