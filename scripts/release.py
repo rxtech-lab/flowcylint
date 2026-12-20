@@ -10,8 +10,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
-TARGETS = tuple(f"{system}-{arch}" for system in ("darwin", "linux", "windows")
-                for arch in ("amd64", "arm64"))
+TARGETS = (
+    "darwin-arm64",
+    "linux-amd64",
+    "linux-arm64",
+    "windows-amd64",
+    "windows-arm64",
+)
 
 
 def require(condition, message):
