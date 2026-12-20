@@ -61,9 +61,9 @@ For live editing, run `npm run dev` in `website/` after generating the registry 
 
 ## Homebrew tap
 
-After GitHub publishes a release, the `homebrew` job downloads `manifest.json` from `v<version>`, renders `Formula/flowcylint.rb` with `scripts/homebrew.py`, and pushes the update to `rxtech-lab/homebrew-tap` (or the repository configured in the `HOMEBREW_TAP_REPO` variable).
+After GitHub publishes a release, the `homebrew` job downloads `manifest.json` from `v<version>`, renders `Formula/flowcylint.rb` with `scripts/homebrew.py`, and opens a pull request (with auto-merge enabled when supported) against `rxtech-lab/homebrew-tap` (or the repository configured in the `HOMEBREW_TAP_REPO` variable).
 
-Configure the GitHub Actions secret `HOMEBREW_TAP_TOKEN` with a fine-grained Personal Access Token (or GitHub App token) granted `Contents: Read and write` on the tap repository. If `HOMEBREW_TAP_TOKEN` is unset, the workflow warns and skips the tap update.
+Configure the GitHub Actions secret `HOMEBREW_TAP_TOKEN` with a fine-grained Personal Access Token (or GitHub App token) granted `Contents: Read and write` and `Pull requests: Read and write` on the tap repository. If `HOMEBREW_TAP_TOKEN` is unset, the workflow warns and skips the tap update.
 
 To regenerate the formula manually for an existing release tag:
 
