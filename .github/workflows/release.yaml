@@ -30,7 +30,7 @@ jobs:
           dry_run: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         if: steps.next.outputs.new_release_version != ''
         with:
           go-version-file: go.mod
@@ -75,7 +75,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           architecture: ${{ endsWith(matrix.target, '-arm64') && 'arm64' || 'x64' }}
