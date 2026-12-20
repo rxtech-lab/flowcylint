@@ -17,7 +17,7 @@ func (s Store) path(root, scope string) string {
 	if scope == "global" {
 		return filepath.Join(s.ConfigDir, "flowcylint", "config.yaml")
 	}
-	return filepath.Join(root, ".rxcode", "lint.yaml")
+	return filepath.Join(root, ".flowcycode", "lint.yaml")
 }
 
 type policyFile struct {

@@ -43,7 +43,7 @@ def run(work, original):
     binary = work / "flowcylint"
     shutil.copy2(original, binary)
     root = work / "Project"
-    for folder in ["Mac", "Shared", ".rxcode"]:
+    for folder in ["Mac", "Shared", ".flowcycode"]:
         (root / folder).mkdir(parents=True)
     shutil.copy2(FIXTURES / "project.yml", root)
     foreign = root / "Shared/Foreign.swift"
@@ -71,7 +71,7 @@ struct ForeignChild: View {
     subprocess.run(["xcodebuild", "-quiet", "-project", "Fixture.xcodeproj", "-scheme", "Fixture",
                     "-derivedDataPath", str(work / "Build"), "-destination", "platform=macOS",
                     "CODE_SIGNING_ALLOWED=NO", "build"], cwd=root, check=True)
-    config = root / ".rxcode/lint.json"
+    config = root / ".flowcycode/lint.json"
     config.write_text(json.dumps(policy(False)))
 
     def cli(code, missing, preview=True, scheme="Fixture"):

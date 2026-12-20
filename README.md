@@ -18,7 +18,7 @@ make all
 ./bin/flowcylint check --project-only
 ```
 
-The last command checks this repository with [its own policy](.rxcode/lint.yaml). To check another workspace, set `project` to its root. You can run these commands without creating a policy file.
+The last command checks this repository with [its own policy](.flowcycode/lint.yaml). To check another workspace, set `project` to its root. You can run these commands without creating a policy file.
 
 ```sh
 project=/path/to/your/project
@@ -30,7 +30,7 @@ By default, only `max-file-lines` runs. It accepts 400 physical lines and flags 
 
 ## Share a policy
 
-Save this example as `.rxcode/lint.yaml` in the project you want to check. It limits Go and Swift files to 400 lines, counts direct files in each folder under `internal`, and skips generated code.
+Save this example as `.flowcycode/lint.yaml` in the project you want to check. It limits Go and Swift files to 400 lines, counts direct files in each folder under `internal`, and skips generated code.
 
 ```yaml
 schemaVersion: 1

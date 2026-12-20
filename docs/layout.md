@@ -1,6 +1,6 @@
 # File layout and project naming
 
-Enable these rules in `.rxcode/lint.yaml`. The default file limit for a folder is 20. It counts immediate files only. The following policy checks all folders below `src`, requires a README and at least one test, and sets independent filename and folder conventions.
+Enable these rules in `.flowcycode/lint.yaml`. The default file limit for a folder is 20. It counts immediate files only. The following policy checks all folders below `src`, requires a README and at least one test, and sets independent filename and folder conventions.
 
 ```yaml
 schemaVersion: 1
@@ -18,7 +18,7 @@ rules:
       - src
       - tests
       - README.md
-      - .rxcode
+      - .flowcycode
       - go.mod
       - go.sum
       requiredFiles:

@@ -64,7 +64,7 @@ func ignored(name string, dir bool, exclude []string) bool {
 		}
 	}
 	switch name {
-	case ".rxcode/lint.json.lock", ".rxcode/lint.yaml.lock", ".rxcode/lint.yml.lock":
+	case ".flowcycode/lint.json.lock", ".flowcycode/lint.yaml.lock", ".flowcycode/lint.yml.lock":
 		return true
 	}
 	if strings.HasSuffix(name, ".lock.tmp") || strings.HasSuffix(name, ".wasm") || name == "bin/flowcylint" || name == "bin/flowcylint-swift" {

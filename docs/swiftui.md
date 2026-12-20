@@ -2,7 +2,7 @@
 
 On macOS, build the runner and its sibling helper with `make all`. Place both binaries in the same directory when installing manually. The helper embeds the Swift parser at build time. Xcode projects need Xcode and a locally resolvable package graph.
 
-Enable the rule in `.rxcode/lint.yaml` and select a scheme for projects with multiple apps.
+Enable the rule in `.flowcycode/lint.yaml` and select a scheme for projects with multiple apps.
 
 ```yaml
 schemaVersion: 1

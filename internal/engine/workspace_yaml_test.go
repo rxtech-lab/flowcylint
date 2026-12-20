@@ -4,7 +4,7 @@ import "testing"
 
 func TestPolicyUpdatesTriggerFullScan(t *testing.T) {
 	for _, ext := range []string{"yaml", "yml", "json"} {
-		file := ".rxcode/lint." + ext
+		file := ".flowcycode/lint." + ext
 		if scoped := changes(t.Context(), ".", []string{file}, false); scoped != nil {
 			t.Errorf("policy edit only triggered a partial scan: %v", scoped)
 		}
