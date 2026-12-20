@@ -58,7 +58,6 @@ jobs:
       matrix:
         include:
           - { target: darwin-arm64, os: macos-26 }
-          - { target: darwin-amd64, os: macos-26-intel }
           - { target: linux-arm64, os: ubuntu-24.04-arm }
           - { target: linux-amd64, os: ubuntu-24.04 }
           - { target: windows-arm64, os: windows-11-arm }
@@ -172,7 +171,7 @@ jobs:
         run: python3 scripts/release.py sign
         env:
           FLOWCYLINT_SIGNING_KEY: ${{ secrets.FLOWCYLINT_SIGNING_KEY }}
-      - name: Verify the signature, catalog and all six digests
+      - name: Verify the signature, catalog and all five digests
         run: python3 scripts/release.py verify
         env:
           FLOWCYLINT_VERIFY_KEY: ${{ vars.FLOWCYLINT_VERIFY_KEY }}

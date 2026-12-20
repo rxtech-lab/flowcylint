@@ -4,9 +4,9 @@ Pull requests run `make test` and `make lint` on Linux and macOS. The Mac job al
 
 On a push to `main`, the [release workflow](../.github/workflows/release.yaml) checks out full history and runs semantic-release in dry-run mode using the root `.releaserc`. A conventional commit that warrants no release skips packaging. A candidate version triggers the same tests and self-lint. The candidate job builds the WASI rules once and distributes their exact bytes to all native builds and the website job.
 
-Each of the six jobs builds from the candidate SHA and extracts its zip to a fresh directory. The job checks the binary's version, target, catalog digest, commit and protocol. It then loads a `.flowcycode/lint.yaml` policy, confirms that the runner skips an excluded file and tests the 400/401-line boundary. A second policy also enables SwiftUI inspection and `lsp-go`. With both the Swift helper and `gopls` unavailable, the CLI must identify both missing providers, return exit code `2` and retain the independent line-count error.
+Each of the five jobs builds from the candidate SHA and extracts its zip to a fresh directory. The job checks the binary's version, target, catalog digest, commit and protocol. It then loads a `.flowcycode/lint.yaml` policy, confirms that the runner skips an excluded file and tests the 400/401-line boundary. A second policy also enables SwiftUI inspection and `lsp-go`. With both the Swift helper and `gopls` unavailable, the CLI must identify both missing providers, return exit code `2` and retain the independent line-count error.
 
-Both Macs also verify the helper architecture and version and run the [SwiftUI fixture](swiftui.md). A job emits a receipt containing the tested zip's SHA-256 only after those checks pass. Same-repository macOS pull request checks and Apple Silicon packaging use a self-hosted Mac labeled `macOS`, `ARM64` and `regular`. Fork checks use GitHub-hosted macOS. Intel packaging runs on a GitHub-hosted Intel Mac to test the native binary.
+The macOS job also verifies the helper architecture and version and runs the [SwiftUI fixture](swiftui.md). A job emits a receipt containing the tested zip's SHA-256 only after those checks pass. Same-repository macOS pull request checks and Apple Silicon packaging use a self-hosted Mac labeled `macOS`, `ARM64` and `regular`. Fork checks use GitHub-hosted macOS.
 
 ## Signing configuration
 
@@ -20,7 +20,7 @@ openssl pkey -pubin -in public.pem -outform DER | tail -c 32 | openssl base64 -A
 
 RxCode requires a trusted public key for downloads. It ignores legacy local builds and keeps the previous release active if verification fails.
 
-The publish job requires the full set of six archives and matching receipts. It signs the exact bytes of `manifest.json` using OpenSSL and verifies `manifest.sig` with the separately configured public key. It recomputes every archive digest, checks that the candidate is still the tip of main, tags that commit as `v<version>`, then publishes the verified files without rebuilding. The signed manifest covers the six native zip archives. The registry index and WASM modules are separate assets with their own checksum checks.
+The publish job requires the full set of five archives and matching receipts. It signs the exact bytes of `manifest.json` using OpenSSL and verifies `manifest.sig` with the separately configured public key. It recomputes every archive digest, checks that the candidate is still the tip of main, tags that commit as `v<version>`, then publishes the verified files without rebuilding. The signed manifest covers the five native zip archives. The registry index and WASM modules are separate assets with their own checksum checks.
 
 To exercise signing and failure cases locally with a disposable key and synthetic receipts, run `python3 -B scripts/release_test.py` with OpenSSL 3 on macOS or Linux. This test never publishes a release.
 
