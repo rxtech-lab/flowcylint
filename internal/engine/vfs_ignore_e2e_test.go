@@ -179,7 +179,7 @@ func TestVFSE2EBundledDefaultsAndHardcodedIgnores(t *testing.T) {
 		"dist/bundle.js":                               long,
 		"build/output.js":                              long,
 		"rules/demo/rule.wasm":                         long,
-		".rxcode/lint.yaml.lock":                       long,
+		".flowcycode/lint.yaml.lock":                       long,
 		// Normal active source file:
 		"src/main.go":                                  long,
 	})
@@ -209,7 +209,7 @@ func TestVFSE2EIgnorePrecedencePolicyFileAndMixedRules(t *testing.T) {
 	long := repeatLines(35)
 	fsys := vfsFromMap(map[string]string{
 		".gitignore": "ignored/\n*.gen.go\n!keep.gen.go\n",
-		".rxcode/lint.yaml": "" +
+		".flowcycode/lint.yaml": "" +
 			"schemaVersion: 1\n" +
 			"exclude:\n" +
 			"  - workspace_skip/**\n" +
@@ -246,7 +246,7 @@ func TestVFSE2EIgnorePrecedencePolicyFileAndMixedRules(t *testing.T) {
 
 	e := newTestEngine(t)
 
-	// Project policy is read directly from .rxcode/lint.yaml inside the virtual FS.
+	// Project policy is read directly from .flowcycode/lint.yaml inside the virtual FS.
 	vRep, err := e.Scan(t.Context(), Query{FS: fsys}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -314,8 +314,8 @@ func TestVFSE2ESymlinkedGitignoreAndSourceFilesSkipped(t *testing.T) {
 
 func TestVFSE2EConflictingPolicyFilesRejected(t *testing.T) {
 	fsys := vfsFromMap(map[string]string{
-		".rxcode/lint.yaml": "schemaVersion: 1\n",
-		".rxcode/lint.json": `{"schemaVersion":1}`,
+		".flowcycode/lint.yaml": "schemaVersion: 1\n",
+		".flowcycode/lint.json": `{"schemaVersion":1}`,
 		"main.go":           "package main\n",
 	})
 	e := newTestEngine(t)
