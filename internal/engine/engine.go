@@ -72,14 +72,18 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 	if selected != nil && len(selected) == 0 && ctx.Err() == nil {
 		return rep, nil
 	}
-	applyGitignore := q.UseGitignore || p.UseGitignore
-	needGitignore := applyGitignore
-	if !needGitignore {
-		for _, r := range p.Catalog {
-			if cfg := p.Effective[r.ID]; cfg.Enabled && cfg.Options["useGitignore"] == true {
-				needGitignore = true
-				break
-			}
+	// Prune ignored subtrees before opening files or discovering roots when
+	// every enabled rule agrees. Mixed policies filter each rule separately.
+	forceGitignore := q.UseGitignore || p.UseGitignore
+	needGitignore, applyGitignore := forceGitignore, true
+	for _, cfg := range p.Effective {
+		if !cfg.Enabled {
+			continue
+		}
+		if forceGitignore || cfg.Options["useGitignore"] == true {
+			needGitignore = true
+		} else {
+			applyGitignore = false
 		}
 	}
 	var gi *gitignore
@@ -87,6 +91,9 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 		gi = newGitignore(root)
 	}
 	all, problems := inventory(ctx, root, p.Exclude, gi, applyGitignore, p.Effective["max-file-lines"].Enabled)
+	if applyGitignore {
+		gi = nil // Already filtered during inventory.
+	}
 	rep.Coverage = append(rep.Coverage, problems...)
 	all.Roots = roots.Discover(root, all.Files)
 	for _, r := range p.Catalog {

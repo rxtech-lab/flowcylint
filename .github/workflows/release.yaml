@@ -62,7 +62,7 @@ jobs:
           - { target: linux-amd64, os: ubuntu-24.04 }
           - { target: windows-arm64, os: windows-11-arm }
           - { target: windows-amd64, os: windows-2025 }
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.target == 'darwin-arm64' && fromJSON('["self-hosted","macOS","ARM64","regular"]') || matrix.os }}
     env:
       VERSION: ${{ needs.candidate.outputs.version }}
       CATALOG: ${{ needs.candidate.outputs.catalog }}

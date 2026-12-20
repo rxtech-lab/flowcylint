@@ -42,7 +42,7 @@ func TestEditAndInherit(t *testing.T) {
 		key("down")
 	}
 	key("enter")
-	if m.p.Effective[m.id()].Options["useGitignore"] != true {
+	if m.p.Effective[m.id()].Options["useGitignore"] != false {
 		t.Fatal(m.View())
 	}
 	for m.fields()[m.cursor] != "workspace.useGitignore" {

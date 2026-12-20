@@ -17,7 +17,7 @@
     "useGitignore": {
       "title": "Use .gitignore exclusions",
       "type": "boolean",
-      "default": false
+      "default": true
     },
     "functions": {
       "title": "Functions to check (name patterns)",

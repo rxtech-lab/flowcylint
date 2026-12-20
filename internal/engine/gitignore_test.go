@@ -166,3 +166,18 @@ func TestGitignoreMatchesGitCheckIgnore(t *testing.T) {
 		}
 	}
 }
+
+func TestBundledIgnoresRespectRepositoryNegations(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, ".gitignore", "!keep.min.js\n!SourcePackages/\n")
+	gi := newGitignore(root)
+	for path, ignored := range map[string]bool{
+		"site/app.min.js": true, "site/keep.min.js": false,
+		"SourcePackages/Local.swift": false, "packages/core/main.swift": false,
+		"checkouts/handler.go": false, "undefined/packages/checkouts/lib/file.swift": true,
+	} {
+		if gi.ignored(path, false) != ignored {
+			t.Errorf("ignored(%q) should be %v", path, ignored)
+		}
+	}
+}

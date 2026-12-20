@@ -6,7 +6,7 @@ On a push to `main`, the release workflow checks out full history and runs seman
 
 Each of the six jobs builds from the candidate SHA and extracts its zip to a fresh directory. The job checks the binary's version, target, catalog digest, commit and protocol. It then loads a `.rxcode/lint.yaml` policy, confirms that the runner skips an excluded file and tests the 400/401-line boundary. A second policy also enables SwiftUI inspection and `lsp-go`. With both the Swift helper and `gopls` unavailable, the CLI must identify both missing providers, return exit code `2` and retain the independent line-count error.
 
-Both Macs also verify the helper architecture and version and run the [SwiftUI fixture](swiftui.md). A job emits a receipt containing the tested zip's SHA-256 only after those checks pass. The supported [GitHub-hosted runner labels](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) are listed in the workflow matrix.
+Both Macs also verify the helper architecture and version and run the [SwiftUI fixture](swiftui.md). A job emits a receipt containing the tested zip's SHA-256 only after those checks pass. Same-repository macOS pull request checks and Apple Silicon packaging use a self-hosted Mac labeled `macOS`, `ARM64` and `regular`. Fork checks use GitHub-hosted macOS. Intel packaging runs on a GitHub-hosted Intel Mac to test the native binary.
 
 ## Signing configuration
 

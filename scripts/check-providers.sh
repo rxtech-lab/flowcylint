@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the optional native fixtures together on a hosted Mac.
+# Run the optional native fixtures together on macOS.
 set -eu
 tools="${RUNNER_TEMP:?}/flowcylint-providers"
 mkdir -p "$tools"

@@ -4,7 +4,25 @@
  "properties":{
   "maxLines":{"type":"integer","minimum":1,"default":400,"title":"Maximum physical lines"},
   "include":{"type":"array","items":{"type":"string"},"default":["**"],"title":"Included paths"},
-  "exclude":{"type":"array","items":{"type":"string","minLength":1},"default":[],"title":"Excluded paths"},
-  "useGitignore":{"type":"boolean","default":false,"title":"Use .gitignore exclusions"}
+  "exclude":{"type":"array","items":{"type":"string","minLength":1},"default":[
+    "**/project.pbxproj",
+    "**/*.xcstrings",
+    "**/Package.resolved",
+    "**/Podfile.lock",
+    "**/package-lock.json",
+    "**/npm-shrinkwrap.json",
+    "**/yarn.lock",
+    "**/pnpm-lock.yaml",
+    "**/bun.lock",
+    "**/bun.lockb",
+    "**/go.sum",
+    "**/Cargo.lock",
+    "**/Gemfile.lock",
+    "**/poetry.lock",
+    "**/uv.lock",
+    "**/Pipfile.lock",
+    "**/gradle.lockfile"
+  ],"title":"Excluded paths"},
+  "useGitignore":{"type":"boolean","default":true,"title":"Use .gitignore exclusions"}
  }
 }

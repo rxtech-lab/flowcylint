@@ -43,7 +43,7 @@
     "useGitignore": {
       "type": "boolean",
       "title": "Use .gitignore exclusions",
-      "default": false
+      "default": true
     },
     "requiredKeys": {
       "type": "array",

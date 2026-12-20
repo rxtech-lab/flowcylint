@@ -67,7 +67,9 @@ Settings resolve from catalog defaults, then personal settings, then project set
 
 - `policy` shows the catalog, option schemas, effective values and their sources.
 - `--changed` uses Git to find tracked changes, untracked files and both sides of moves. Graph checks use a full snapshot. Changes to policy, `.gitignore` or root manifests trigger a full scan.
-- `--use-gitignore` (or top-level `useGitignore: true`) excludes files and directories matched by `.gitignore` and `.git/info/exclude` across all rules. Each rule also supports `options.exclude` glob patterns and `options.useGitignore` to narrow its own scope.
+- Every rule honors Git ignores by default. The runner loads [bundled patterns](internal/engine/defaults.gitignore) for toolchains, checkouts, caches and generated output first, then `.git/info/exclude` and repository `.gitignore` files. A later negation such as `!example.min.js` can restore a bundled match. The scanner still skips built-in directories such as `.git` and `node_modules`.
+- Set `options.useGitignore: false` to opt one rule out of bundled and repository patterns. Top-level `useGitignore: false` opts out rules that inherit the default. Top-level `useGitignore: true` or `--use-gitignore` forces filtering for every rule.
+- File length and folder size also exclude dependency lockfiles, Xcode project files and string catalogs. Set a rule’s `options.exclude` to replace its default list, or use `[]` to clear it. Use top-level `exclude` to add patterns across all rules.
 - Use project-relative paths with forward slashes. `*` matches within a segment and `**` can span folders. For finer control, use top-level `overrides` with a severity, `baseline` with the exact finding message, or `exceptions` with a reason. Each entry requires a rule ID in `rule` and a glob in `path`.
 
 ### Read the result
