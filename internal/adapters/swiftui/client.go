@@ -27,6 +27,8 @@ func New() *Client {
 	return &Client{helper: filepath.Join(filepath.Dir(binary), "flowcylint-swift"), lock: make(chan struct{}, 1), sessions: make(map[string]*session)}
 }
 
+func (c *Client) SetHelper(path string) { c.helper = path }
+
 func (c *Client) Close() {
 	c.lock <- struct{}{}
 	defer func() { <-c.lock }()

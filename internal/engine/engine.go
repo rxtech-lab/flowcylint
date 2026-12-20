@@ -14,6 +14,7 @@ import (
 	"flowcylint/internal/wasm"
 	"flowcylint/sdk/v1"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"time"
@@ -21,6 +22,7 @@ import (
 
 type Query struct {
 	policy.Params
+	FS           fs.FS    `json:"-"`
 	ScanID       string   `json:"scanId"`
 	Scheme       string   `json:"scheme"`
 	UseGitignore bool     `json:"useGitignore,omitempty"`
@@ -49,18 +51,44 @@ func New(ctx context.Context, s policy.Store, slots int) (*Engine, error) {
 func (e *Engine) Close() { e.swift.Close(); e.host.Close() }
 func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Report, error) {
 	rep := Report{ScanID: q.ScanID, Output: sdk.Output{Findings: []sdk.Finding{}, Coverage: []sdk.Coverage{}}}
-	root, err := filepath.Abs(q.Root)
-	if err != nil {
-		return rep, err
+	var (
+		subFS   fs.FS
+		relRoot string
+		root    string
+		err     error
+	)
+	if q.FS != nil {
+		relRoot = cleanFSPath(q.Root)
+		if !fs.ValidPath(relRoot) {
+			return rep, fmt.Errorf("invalid virtual root %q", q.Root)
+		}
+		info, statErr := fs.Stat(q.FS, relRoot)
+		if statErr != nil {
+			return rep, statErr
+		}
+		if !info.IsDir() {
+			return rep, fmt.Errorf("%s is not a directory", relRoot)
+		}
+		subFS, err = fs.Sub(q.FS, relRoot)
+		if err != nil {
+			return rep, err
+		}
+		q.Root = relRoot
+		q.Params.FS = subFS
+	} else {
+		root, err = filepath.Abs(q.Root)
+		if err != nil {
+			return rep, err
+		}
+		if err = validateRoot(root); err != nil {
+			return rep, err
+		}
+		root, err = filepath.EvalSymlinks(root)
+		if err != nil {
+			return rep, err
+		}
+		q.Root = root
 	}
-	if err = validateRoot(root); err != nil {
-		return rep, err
-	}
-	root, err = filepath.EvalSymlinks(root)
-	if err != nil {
-		return rep, err
-	}
-	q.Root = root
 	p, err := e.Store.Resolve(q.Params)
 	if err != nil {
 		return rep, err
@@ -68,7 +96,7 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 	if q.Scheme == "" {
 		q.Scheme = p.Scheme
 	}
-	selected := changes(ctx, root, q.Paths, q.Changed)
+	selected := changes(ctx, root, q.Paths, q.Changed && subFS == nil)
 	if selected != nil && len(selected) == 0 && ctx.Err() == nil {
 		return rep, nil
 	}
@@ -88,14 +116,30 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 	}
 	var gi *gitignore
 	if needGitignore {
-		gi = newGitignore(root)
+		if subFS != nil {
+			gi = newGitignoreFS(q.FS, relRoot)
+		} else {
+			gi = newGitignore(root)
+		}
 	}
-	all, problems := inventory(ctx, root, p.Exclude, gi, applyGitignore, p.Effective["max-file-lines"].Enabled)
+	var (
+		all      sdk.Input
+		problems []sdk.Coverage
+	)
+	if subFS != nil {
+		all, problems = inventoryFS(ctx, subFS, p.Exclude, gi, applyGitignore, p.Effective["max-file-lines"].Enabled)
+	} else {
+		all, problems = inventory(ctx, root, p.Exclude, gi, applyGitignore, p.Effective["max-file-lines"].Enabled)
+	}
 	if applyGitignore {
 		gi = nil // Already filtered during inventory.
 	}
 	rep.Coverage = append(rep.Coverage, problems...)
-	all.Roots = roots.Discover(root, all.Files)
+	if subFS != nil {
+		all.Roots = roots.DiscoverFS(subFS, all.Files)
+	} else {
+		all.Roots = roots.Discover(root, all.Files)
+	}
 	for _, r := range p.Catalog {
 		cfg := p.Effective[r.ID]
 		if !cfg.Enabled {
@@ -109,7 +153,7 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 			timeout = time.Duration(q.TimeoutMS) * time.Millisecond
 		}
 		ruleCtx, cancel := context.WithTimeout(ctx, timeout)
-		out, err := e.evaluate(ruleCtx, r, q, all, cfg.Options, gi)
+		out, err := e.evaluate(ruleCtx, r, q, subFS, all, cfg.Options, gi)
 		cancel()
 		if err != nil {
 			out.Coverage = append(out.Coverage, sdk.Coverage{Path: ".", Status: "unresolved", Message: err.Error()})
@@ -149,7 +193,7 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 	}
 	return rep, nil
 }
-func (e *Engine) evaluate(ctx context.Context, rule catalog.Rule, q Query, all sdk.Input, options map[string]any, gi *gitignore) (sdk.Output, error) {
+func (e *Engine) evaluate(ctx context.Context, rule catalog.Rule, q Query, subFS fs.FS, all sdk.Input, options map[string]any, gi *gitignore) (sdk.Output, error) {
 	var out sdk.Output
 	if ctx.Err() != nil {
 		return out, ctx.Err()
@@ -200,9 +244,16 @@ func (e *Engine) evaluate(ctx context.Context, rule catalog.Rule, q Query, all s
 	var err error
 	switch rule.ID {
 	case "boundaries":
+		if subFS != nil {
+			return out, fmt.Errorf("%s requires an OS directory root", rule.ID)
+		}
 		input.Facts, err = boundaries.Collect(ctx, q.Root, input)
 	case "layout":
-		input.Facts, err = code.Configuration(ctx, q.Root, input)
+		if subFS != nil {
+			input.Facts, err = code.ConfigurationFS(ctx, subFS, input)
+		} else {
+			input.Facts, err = code.Configuration(ctx, q.Root, input)
+		}
 	case "swiftui-missing-environment":
 		var files []string
 		for _, f := range input.Files {
@@ -213,13 +264,26 @@ func (e *Engine) evaluate(ctx context.Context, rule catalog.Rule, q Query, all s
 		if len(files) == 0 {
 			return out, nil
 		}
+		if subFS != nil {
+			return out, fmt.Errorf("%s requires an OS directory root", rule.ID)
+		}
 		input.Facts, err = e.swift.Collect(ctx, q.Root, q.Scheme, files, options["useLsp"] == true)
 	case "native":
+		if subFS != nil {
+			return out, fmt.Errorf("%s requires an OS directory root", rule.ID)
+		}
 		input.Facts, err = native.Collect(ctx, q.Root, input)
 	case "go-structure":
-		input.Facts, err = code.Collect(ctx, q.Root, input)
+		if subFS != nil {
+			input.Facts, err = code.CollectFS(ctx, subFS, input)
+		} else {
+			input.Facts, err = code.Collect(ctx, q.Root, input)
+		}
 	default:
 		if rule.Diagnostics != nil {
+			if subFS != nil {
+				return out, fmt.Errorf("%s requires an OS directory root", rule.ID)
+			}
 			input.Facts, err = lsp.Collect(ctx, q.Root, input, rule.Diagnostics)
 		}
 	}
@@ -227,7 +291,7 @@ func (e *Engine) evaluate(ctx context.Context, rule catalog.Rule, q Query, all s
 		return out, fmt.Errorf("collecting facts: %w", err)
 	}
 	out, err = e.host.Call(ctx, rule.ID, rule.Module, input)
-	if rule.ID == "max-folder-files" && len(out.Findings) > 0 {
+	if rule.ID == "max-folder-files" && len(out.Findings) > 0 && subFS == nil {
 		// A review must never move files the user excluded from this count.
 		counted := make(map[string]bool, len(input.Files))
 		for _, f := range input.Files {

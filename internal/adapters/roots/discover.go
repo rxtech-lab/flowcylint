@@ -5,9 +5,9 @@ package roots
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -18,6 +18,10 @@ import (
 )
 
 func Discover(root string, files []sdk.File) []sdk.Root {
+	return DiscoverFS(os.DirFS(root), files)
+}
+
+func DiscoverFS(fsys fs.FS, files []sdk.File) []sdk.Root {
 	type key struct{ dir, language string }
 	found := map[key]*sdk.Root{}
 	at := func(dir, language string) *sdk.Root {
@@ -32,7 +36,7 @@ func Discover(root string, files []sdk.File) []sdk.Root {
 		name := file.Path
 		dir := path.Dir(name)
 		read := func() string {
-			data, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+			data, _ := fs.ReadFile(fsys, name)
 			return string(data)
 		}
 		switch path.Base(name) {

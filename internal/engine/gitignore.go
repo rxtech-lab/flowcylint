@@ -3,6 +3,7 @@ package engine
 import (
 	_ "embed"
 	"flowcylint/sdk/v1"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -108,6 +109,103 @@ func (g *gitignore) loadFile(base, filePath string) {
 		return
 	}
 	data, err := os.ReadFile(filePath)
+	if err != nil {
+		return
+	}
+	g.loadPatterns(base, string(data))
+}
+
+func newGitignoreFS(fsys fs.FS, relRoot string) *gitignore {
+	g := &gitignore{}
+	g.loadPatterns("", defaultIgnores)
+	relRoot = cleanFSPath(relRoot)
+	gitRoot, gitDir := findGitRootFS(fsys, relRoot)
+	if gitRoot == "" {
+		g.loadFileFS(fsys, "", path.Join(relRoot, ".gitignore"))
+		return g
+	}
+	if relRoot != gitRoot {
+		if gitRoot == "." {
+			g.prefix = relRoot
+		} else {
+			g.prefix = strings.TrimPrefix(relRoot, gitRoot+"/")
+		}
+	}
+	if gitDir != "" {
+		g.loadFileFS(fsys, "", path.Join(gitDir, "info", "exclude"))
+	}
+	g.loadFileFS(fsys, "", path.Join(gitRoot, ".gitignore"))
+	if g.prefix != "" {
+		parts := strings.Split(g.prefix, "/")
+		for i := range parts {
+			base := strings.Join(parts[:i+1], "/")
+			g.loadFileFS(fsys, base, path.Join(gitRoot, base, ".gitignore"))
+		}
+	}
+	return g
+}
+
+func cleanFSPath(p string) string {
+	p = strings.TrimPrefix(path.Clean(filepath.ToSlash(p)), "/")
+	if p == "" {
+		return "."
+	}
+	return p
+}
+
+func findGitRootFS(fsys fs.FS, start string) (root, gitDir string) {
+	dir := start
+	for {
+		dotGit := path.Join(dir, ".git")
+		info, err := fs.Lstat(fsys, dotGit)
+		if err == nil {
+			if info.IsDir() {
+				return dir, dotGit
+			}
+			if info.Mode().IsRegular() {
+				return dir, parseGitDirFileFS(fsys, dir, dotGit)
+			}
+		}
+		if dir == "." {
+			return "", ""
+		}
+		dir = path.Dir(dir)
+	}
+}
+
+func parseGitDirFileFS(fsys fs.FS, repoRoot, dotGit string) string {
+	data, err := fs.ReadFile(fsys, dotGit)
+	if err != nil {
+		return ""
+	}
+	line := strings.TrimSpace(string(data))
+	if !strings.HasPrefix(line, "gitdir:") {
+		return ""
+	}
+	target := strings.TrimSpace(strings.TrimPrefix(line, "gitdir:"))
+	if target == "" || strings.HasPrefix(target, "/") {
+		return ""
+	}
+	cleaned := path.Clean(path.Join(repoRoot, filepath.ToSlash(target)))
+	if cleaned == ".." || strings.HasPrefix(cleaned, "../") {
+		return ""
+	}
+	return cleaned
+}
+
+func (g *gitignore) loadDirFS(fsys fs.FS, relToRoot string) {
+	if relToRoot == "" || relToRoot == "." {
+		return
+	}
+	g.loadFileFS(fsys, g.joinOrigin(relToRoot), path.Join(relToRoot, ".gitignore"))
+}
+
+func (g *gitignore) loadFileFS(fsys fs.FS, base, filePath string) {
+	info, err := fs.Lstat(fsys, filePath)
+	if err != nil || !info.Mode().IsRegular() {
+		return
+	}
+	data, err := fs.ReadFile(fsys, filePath)
 	if err != nil {
 		return
 	}
