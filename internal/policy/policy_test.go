@@ -3,8 +3,8 @@ package policy
 import (
 	"context"
 	"encoding/json"
-	catalog "flowcylint"
-	"flowcylint/sdk/v1"
+	catalog "github.com/rxtech-lab/flowcylint"
+	"github.com/rxtech-lab/flowcylint/sdk/v1"
 	"os"
 	"path/filepath"
 	"sync"

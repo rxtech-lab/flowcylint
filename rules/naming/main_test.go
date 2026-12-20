@@ -1,8 +1,8 @@
 package main
 
 import (
-	"flowcylint/internal/adapters/roots"
-	sdk "flowcylint/sdk/v1"
+	"github.com/rxtech-lab/flowcylint/internal/adapters/roots"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 	"os"
 	"path/filepath"
 	"strings"

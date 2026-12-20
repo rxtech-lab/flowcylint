@@ -39,6 +39,7 @@ jobs:
         run: |
           make test
           make lint
+          python3 -B scripts/registry_test.py
           python3 -B scripts/release_test.py
           echo "catalog=$(bin/flowcylint version | jq -er .catalog)" >> "$GITHUB_OUTPUT"
           tar cf guests.tar rules/*/rule.wasm
@@ -95,8 +96,51 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  website:
+    needs: candidate
+    if: needs.candidate.outputs.version != ''
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.candidate.outputs.version }}
+      NEXT_TELEMETRY_DISABLED: 1
+      WRANGLER_SEND_METRICS: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - uses: actions/download-artifact@v8
+        with:
+          name: catalog
+      - name: Generate the registry from the tested WASI modules
+        run: |
+          tar xf guests.tar
+          go run -mod=readonly ./cmd/flowcyregistry --version "$VERSION"
+      - name: Check and build the website
+        working-directory: website
+        run: |
+          npm ci
+          npm run check
+          npm run build
+          npx wrangler pages functions build --outdir .wrangler/pages
+          npx wrangler deploy --dry-run
+      - uses: actions/upload-artifact@v7
+        with:
+          name: registry-site
+          path: website/out/
+          if-no-files-found: error
+
   publish:
-    needs: [candidate, package]
+    outputs:
+      configured: ${{ steps.cloudflare.outputs.configured }}
+    needs: [candidate, package, website]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -114,6 +158,16 @@ jobs:
           pattern: tested-*
           merge-multiple: true
           path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: registry-site
+          path: site
+      - name: Check the release assets against the generated catalog
+        run: |
+          cp site/registry/index.json dist/flowcylint-registry.json
+          jq -er --arg version "$VERSION" 'length > 0 and all(.version == $version)' dist/flowcylint-registry.json
+          diff <(jq -r '.[].id + ".wasm"' dist/flowcylint-registry.json | sort) <(find site/registry -maxdepth 1 -name '*.wasm' -printf '%f\n' | sort)
+          jq -r '.[] | "\(.sha256)  site/registry/\(.id).wasm"' dist/flowcylint-registry.json | sha256sum --strict -c -
       - name: Verify receipts and sign manifest
         run: python3 scripts/release.py sign
         env:
@@ -132,4 +186,43 @@ jobs:
           gh auth setup-git
           git push origin "refs/tags/v$VERSION"
           gh release create "v$VERSION" --verify-tag --generate-notes --title "v$VERSION" \
-            dist/manifest.json dist/manifest.sig dist/flowcylint-*.zip
+            dist/manifest.json dist/manifest.sig dist/flowcylint-*.zip \
+            dist/flowcylint-registry.json site/registry/*.wasm
+          gh release download "v$VERSION" --pattern '*.wasm' --pattern flowcylint-registry.json --dir downloaded
+          cmp dist/flowcylint-registry.json downloaded/flowcylint-registry.json
+          jq -r '.[] | "\(.sha256)  downloaded/\(.id).wasm"' dist/flowcylint-registry.json | sha256sum --strict -c -
+
+      - name: Check Cloudflare deployment configuration
+        id: cloudflare
+        env:
+          CONFIGURED: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
+          if [[ "$CONFIGURED" != true ]]; then
+            echo "::warning::Deploy the registry-site artifact manually. See docs/release.md for Cloudflare credentials."
+            echo "Cloudflare deployment pending. Use the registry-site artifact from this run." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  deploy:
+    needs: publish
+    if: needs.publish.outputs.configured == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: registry-site
+          path: website/out
+      - run: npm ci
+        working-directory: website
+      - name: Deploy the published registry to Cloudflare Pages and the custom domain
+        working-directory: website
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm run deploy

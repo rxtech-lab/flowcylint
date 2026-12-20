@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowcylint/internal/adapters/boundaries"
-	sdk "flowcylint/sdk/v1"
+	"github.com/rxtech-lab/flowcylint/internal/adapters/boundaries"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 )
 
 func inspect(t *testing.T, name, source string) sdk.Input {

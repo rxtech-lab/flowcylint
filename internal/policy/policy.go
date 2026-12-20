@@ -5,11 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	catalog "flowcylint"
-	"flowcylint/sdk/v1"
 	"fmt"
 	"github.com/bmatcuk/doublestar/v4"
 	"github.com/gofrs/flock"
+	catalog "github.com/rxtech-lab/flowcylint"
+	"github.com/rxtech-lab/flowcylint/registry"
+	"github.com/rxtech-lab/flowcylint/sdk/v1"
 	"io"
 	"io/fs"
 	"os"
@@ -32,6 +33,9 @@ type Params struct {
 	Revision    string          `json:"revision"`
 }
 type Override struct {
+	Version  string         `json:"version,omitempty"`
+	Fetcher  string         `json:"fetcher,omitempty"`
+	SHA256   string         `json:"sha256,omitempty"`
 	Enabled  *bool          `json:"enabled,omitempty"`
 	Severity string         `json:"severity,omitempty"`
 	Options  map[string]any `json:"options,omitempty"`
@@ -44,6 +48,7 @@ type Filter struct {
 	Reason   string `json:"reason,omitempty"`
 }
 type Document struct {
+	Fetchers      []registry.Source   `json:"fetchers,omitempty"`
 	SchemaVersion int                 `json:"schemaVersion"`
 	Rules         map[string]Override `json:"rules,omitempty"`
 	AfterTurn     *bool               `json:"afterTurn,omitempty"`
@@ -55,17 +60,17 @@ type Document struct {
 	Exceptions    []Filter            `json:"exceptions,omitempty"`
 }
 type Policy struct {
-	Sources   map[string]string   `json:"sources"`
-	Catalog   []catalog.Rule      `json:"catalog"`
-	Document  json.RawMessage     `json:"document"`
-	Effective map[string]Settings `json:"effective"`
-	Revision  string              `json:"revision"`
+	Sources      map[string]string   `json:"sources"`
+	Catalog      []catalog.Rule      `json:"catalog"`
+	Document     json.RawMessage     `json:"document"`
+	Effective    map[string]Settings `json:"effective"`
+	Revision     string              `json:"revision"`
 	AfterTurn    bool                `json:"afterTurn"`
 	Scheme       string              `json:"scheme"`
 	UseGitignore bool                `json:"useGitignore"`
 	Exclude      []string            `json:"exclude"`
-	file      string
-	layers    []Document
+	file         string
+	layers       []Document
 }
 type Store struct {
 	Catalog   []catalog.Rule
@@ -76,53 +81,34 @@ func New(rules []catalog.Rule) (Store, error) {
 	dir, err := os.UserConfigDir()
 	return Store{rules, dir}, err
 }
-func (s Store) Resolve(q Params) (p Policy, err error) {
-	if q.Scope == "" {
-		q.Scope = "project"
+func (s Store) Resolve(q Params) (Policy, error) {
+	return s.ResolveContext(context.Background(), q)
+}
+
+func (s Store) ResolveContext(ctx context.Context, q Params) (p Policy, err error) {
+	layers, err := s.readLayers(q, false)
+	if err != nil {
+		return p, err
 	}
-	if q.Scope != "global" && q.Scope != "project" || q.ProjectOnly && q.Scope == "global" {
-		return p, errors.New("invalid policy scope")
+	p.Catalog, err = s.resolvePlugins(ctx, layers)
+	if err != nil {
+		return p, err
 	}
-	p.Catalog = s.Catalog
 	p.Sources = map[string]string{"afterTurn": "catalog", "scheme": "catalog", "useGitignore": "catalog"}
 	p.Effective = map[string]Settings{}
-	for _, r := range s.Catalog {
-		v := Settings{r.DefaultEnabled, r.DefaultSeverity, map[string]any{}, map[string]string{"enabled": "catalog", "severity": "catalog"}}
-		props, _ := r.Schema["properties"].(map[string]any)
-		for k, prop := range props {
-			def, _ := prop.(map[string]any)
-			if x, ok := def["default"]; ok {
-				v.Options[k] = x
-				v.Sources["options."+k] = "catalog"
-			}
+	for _, r := range p.Catalog {
+		v := Settings{r.DefaultEnabled, r.DefaultSeverity, r.Defaults(), map[string]string{"enabled": "catalog", "severity": "catalog"}}
+		for k := range v.Options {
+			v.Sources["options."+k] = "catalog"
 		}
 		p.Effective[r.ID] = v
 	}
-	for _, scope := range []string{"global", "project"} {
-		if q.ProjectOnly && scope == "global" {
-			continue
+	for _, layer := range layers {
+		if layer.selected {
+			p.Document, p.Revision, p.file = layer.data, layer.revision, layer.path
 		}
-		var (
-			file policyFile
-			e    error
-		)
-		if scope == "project" && q.FS != nil {
-			file, e = readFS(q.FS, filepath.ToSlash(s.path(".", "project")))
-		} else {
-			file, e = read(s.path(q.Root, scope))
-		}
-		if e != nil {
-			return p, e
-		}
-		data := file.data
-		if scope == q.Scope {
-			if len(q.Draft) > 0 {
-				data = q.Draft
-			}
-			p.Document, p.Revision, p.file = data, file.revision, file.path
-		}
-		if err = p.merge(scope, data); err != nil {
-			return p, fmt.Errorf("%s: %w", scope, err)
+		if err = p.merge(layer.scope, layer.Document); err != nil {
+			return p, fmt.Errorf("%s: %w", layer.scope, err)
 		}
 	}
 	// An explicit workspace opt-out replaces the rule defaults, while
@@ -137,16 +123,55 @@ func (s Store) Resolve(q Params) (p Policy, err error) {
 	}
 	return p, nil
 }
-func (p *Policy) merge(scope string, data []byte) error {
-	var d Document
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&d); err != nil {
-		return err
+
+type layer struct {
+	policyFile
+	Document
+	scope           string
+	selected, draft bool
+}
+
+// Read and decode both layers before selecting plugins. Registry commands can
+// inspect or repair sources without first fetching a missing rule.
+func (s Store) readLayers(q Params, sourcesOnly bool) ([]layer, error) {
+	if q.Scope == "" {
+		q.Scope = "project"
 	}
-	if dec.Decode(new(any)) != io.EOF || d.SchemaVersion != 1 {
-		return errors.New("expected one schemaVersion 1 document")
+	if q.Scope != "global" && q.Scope != "project" || q.ProjectOnly && q.Scope == "global" {
+		return nil, errors.New("invalid policy scope")
 	}
+	var result []layer
+	for _, scope := range []string{"global", "project"} {
+		if q.ProjectOnly && scope == "global" || sourcesOnly && q.Scope == "global" && scope == "project" {
+			continue
+		}
+		l := layer{scope: scope, selected: q.Scope == scope}
+		var err error
+		if scope == "project" && q.FS != nil {
+			l.policyFile, err = readFS(q.FS, filepath.ToSlash(s.path(".", "project")))
+		} else {
+			l.policyFile, err = read(s.path(q.Root, scope))
+		}
+		if err != nil {
+			return nil, err
+		}
+		if l.selected && len(q.Draft) > 0 {
+			l.data, l.draft = q.Draft, true
+		}
+		dec := json.NewDecoder(bytes.NewReader(l.data))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&l.Document); err != nil {
+			return nil, fmt.Errorf("%s: %w", scope, err)
+		}
+		if dec.Decode(new(any)) != io.EOF || l.SchemaVersion != 1 {
+			return nil, errors.New("expected one schemaVersion 1 document")
+		}
+		result = append(result, l)
+	}
+	return result, nil
+}
+
+func (p *Policy) merge(scope string, d Document) error {
 	if d.AfterTurn != nil {
 		p.AfterTurn = *d.AfterTurn
 		p.Sources["afterTurn"] = scope
@@ -199,6 +224,12 @@ func (p *Policy) merge(scope string, data []byte) error {
 	}
 	for _, r := range p.Catalog {
 		opts := p.Effective[r.ID].Options
+		// A project may supply required options for a plugin introduced there.
+		if scope == "global" {
+			if _, ok := d.Rules[r.ID]; !ok {
+				continue
+			}
+		}
 		if err := r.Validator.Validate(opts); err != nil {
 			return fmt.Errorf("%s options: %w", r.ID, err)
 		}
@@ -242,7 +273,7 @@ func (s Store) Save(ctx context.Context, q Params) (Policy, error) {
 	if len(q.Draft) == 0 || q.Revision == "" {
 		return empty, errors.New("save requires draft and revision")
 	}
-	if _, e := s.Resolve(q); e != nil {
+	if _, e := s.ResolveContext(ctx, q); e != nil {
 		return empty, e
 	}
 	// Use one lock per scope even when two clients disagree on the format.
@@ -264,7 +295,7 @@ func (s Store) Save(ctx context.Context, q Params) (Policy, error) {
 		return empty, errors.New("policy is locked")
 	}
 	defer lock.Unlock()
-	p, err := s.Resolve(q)
+	p, err := s.ResolveContext(ctx, q)
 	if err != nil {
 		return empty, err
 	}
@@ -297,5 +328,5 @@ func (s Store) Save(ctx context.Context, q Params) (Policy, error) {
 		return empty, err
 	}
 	q.Draft = nil
-	return s.Resolve(q)
+	return s.ResolveContext(ctx, q)
 }

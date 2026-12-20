@@ -1,4 +1,4 @@
-module flowcylint
+module github.com/rxtech-lab/flowcylint
 
 go 1.26.3
 

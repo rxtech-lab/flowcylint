@@ -1,0 +1,9 @@
+.next/
+out/
+.wrangler/
+node_modules/
+next-env.d.ts
+*.tsbuildinfo
+public/registry/
+public/prepare.wasm
+test-results/

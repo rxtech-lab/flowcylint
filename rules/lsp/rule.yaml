@@ -1,4 +1,5 @@
 id: lsp
+description: Surface diagnostics from a local language server.
 interfaceVersion: 1
 module: rule.wasm
 optionsSchema: options.schema.json

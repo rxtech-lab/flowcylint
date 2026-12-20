@@ -1,0 +1,6 @@
+/registry/*
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=0, must-revalidate
+/prepare.wasm
+  Cache-Control: public, max-age=0, must-revalidate

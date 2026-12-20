@@ -3,7 +3,7 @@ package engine
 import (
 	"bytes"
 	"context"
-	"flowcylint/sdk/v1"
+	"github.com/rxtech-lab/flowcylint/sdk/v1"
 	"fmt"
 	"io"
 	"io/fs"

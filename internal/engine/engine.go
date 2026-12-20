@@ -2,20 +2,22 @@ package engine
 
 import (
 	"context"
-	catalog "flowcylint"
-	"flowcylint/internal/adapters/boundaries"
-	"flowcylint/internal/adapters/code"
-	"flowcylint/internal/adapters/lsp"
-	"flowcylint/internal/adapters/native"
-	"flowcylint/internal/adapters/roots"
-	"flowcylint/internal/adapters/swiftui"
-	"flowcylint/internal/policy"
-	"flowcylint/internal/split"
-	"flowcylint/internal/wasm"
-	"flowcylint/sdk/v1"
 	"fmt"
+	catalog "github.com/rxtech-lab/flowcylint"
+	"github.com/rxtech-lab/flowcylint/internal/adapters/boundaries"
+	"github.com/rxtech-lab/flowcylint/internal/adapters/code"
+	"github.com/rxtech-lab/flowcylint/internal/adapters/lsp"
+	"github.com/rxtech-lab/flowcylint/internal/adapters/native"
+	"github.com/rxtech-lab/flowcylint/internal/adapters/roots"
+	"github.com/rxtech-lab/flowcylint/internal/adapters/swiftui"
+	"github.com/rxtech-lab/flowcylint/internal/policy"
+	"github.com/rxtech-lab/flowcylint/internal/split"
+	"github.com/rxtech-lab/flowcylint/internal/wasm"
+	"github.com/rxtech-lab/flowcylint/sdk/v1"
 	"io/fs"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -89,7 +91,7 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 		}
 		q.Root = root
 	}
-	p, err := e.Store.Resolve(q.Params)
+	p, err := e.Store.ResolveContext(ctx, q.Params)
 	if err != nil {
 		return rep, err
 	}
@@ -126,10 +128,13 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 		all      sdk.Input
 		problems []sdk.Coverage
 	)
+	countLines := slices.ContainsFunc(p.Catalog, func(r catalog.Rule) bool {
+		return p.Effective[r.ID].Enabled && slices.Contains(r.Facts, "file.lines")
+	})
 	if subFS != nil {
-		all, problems = inventoryFS(ctx, subFS, p.Exclude, gi, applyGitignore, p.Effective["max-file-lines"].Enabled)
+		all, problems = inventoryFS(ctx, subFS, p.Exclude, gi, applyGitignore, countLines)
 	} else {
-		all, problems = inventory(ctx, root, p.Exclude, gi, applyGitignore, p.Effective["max-file-lines"].Enabled)
+		all, problems = inventory(ctx, root, p.Exclude, gi, applyGitignore, countLines)
 	}
 	if applyGitignore {
 		gi = nil // Already filtered during inventory.
@@ -198,50 +203,24 @@ func (e *Engine) evaluate(ctx context.Context, rule catalog.Rule, q Query, subFS
 	if ctx.Err() != nil {
 		return out, ctx.Err()
 	}
-	input := sdk.Input{Roots: all.Roots, Options: options}
-	var exclude []string
-	if pats, ok := options["exclude"].([]any); ok {
-		for _, v := range pats {
-			exclude = append(exclude, v.(string))
+	input, err := selectFiles(all, options, gi)
+	if err != nil {
+		return out, err
+	}
+	if slices.Contains(rule.Facts, "file.content") {
+		contentFS := subFS
+		if contentFS == nil {
+			root, err := os.OpenRoot(q.Root)
+			if err != nil {
+				return out, err
+			}
+			defer root.Close()
+			contentFS = root.FS()
+		}
+		if err := loadContent(ctx, contentFS, input.Files); err != nil {
+			return out, err
 		}
 	}
-	ruleGitignore := options["useGitignore"] == true && gi != nil
-	keep := func(name string, isDir bool) bool {
-		if pats, ok := options["include"].([]any); ok {
-			matched := false
-			for _, v := range pats {
-				if sdk.Match(v.(string), name) {
-					matched = true
-					break
-				}
-			}
-			if !matched {
-				return false
-			}
-		}
-		if name != "." {
-			for _, pat := range exclude {
-				if matchExcludePattern(pat, name, isDir) {
-					return false
-				}
-			}
-			if ruleGitignore && gi.ignored(name, isDir) {
-				return false
-			}
-		}
-		return true
-	}
-	for _, f := range all.Files {
-		if keep(f.Path, false) {
-			input.Files = append(input.Files, f)
-		}
-	}
-	for _, dir := range all.Dirs {
-		if keep(dir, true) {
-			input.Dirs = append(input.Dirs, dir)
-		}
-	}
-	var err error
 	switch rule.ID {
 	case "boundaries":
 		if subFS != nil {
@@ -291,6 +270,12 @@ func (e *Engine) evaluate(ctx context.Context, rule catalog.Rule, q Query, subFS
 		return out, fmt.Errorf("collecting facts: %w", err)
 	}
 	out, err = e.host.Call(ctx, rule.ID, rule.Module, input)
+	if err != nil {
+		return sdk.Output{}, err
+	}
+	if err := validateOutput(out); err != nil {
+		return sdk.Output{}, err
+	}
 	if rule.ID == "max-folder-files" && len(out.Findings) > 0 && subFS == nil {
 		// A review must never move files the user excluded from this count.
 		counted := make(map[string]bool, len(input.Files))

@@ -2,8 +2,8 @@ package main
 
 import (
 	"encoding/json"
-	"flowcylint/sdk/v1"
-	"flowcylint/sdk/v1/gofacts"
+	"github.com/rxtech-lab/flowcylint/sdk/v1"
+	"github.com/rxtech-lab/flowcylint/sdk/v1/gofacts"
 	"fmt"
 	"path"
 	"strings"

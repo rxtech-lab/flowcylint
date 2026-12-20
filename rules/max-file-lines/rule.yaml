@@ -1,4 +1,5 @@
 id: max-file-lines
+description: Limit the number of physical lines in a source file.
 interfaceVersion: 1
 languages:
 - '*'

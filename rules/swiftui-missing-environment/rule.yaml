@@ -1,4 +1,5 @@
 id: swiftui-missing-environment
+description: Find SwiftUI views that read environment values without a matching provider.
 interfaceVersion: 1
 languages:
 - swift

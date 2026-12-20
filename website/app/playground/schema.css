@@ -1,0 +1,61 @@
+.schema-form {
+  min-width: 0;
+  margin: 0;
+  padding: 2px 16px;
+  border: 0;
+  color: var(--ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.schema-form > * + * { border-top: 1px solid var(--line); }
+.schema-form label, .schema-form summary, .schema-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 42px;
+  padding-block: 5px;
+  font-weight: 500;
+}
+.schema-form label { justify-content: space-between; }
+.schema-form p { padding-block: 10px; color: var(--sub); }
+.schema-form input:not([type=checkbox]), .schema-form select {
+  min-width: 0;
+  height: 31px;
+  padding: 0 8px;
+  border: 1px solid #d7dfe9;
+  border-radius: 7px;
+  background: var(--surface);
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+.schema-form input[type=number] { width: 76px; flex: none; font-variant-numeric: tabular-nums; }
+.schema-form input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.schema-form select { width: 124px; max-width: 65%; }
+.schema-form select[aria-invalid=true] { border-color: #ce4451; color: #b32230; }
+.schema-form .schema-text { align-items: stretch; flex-direction: column; gap: 4px; }
+.schema-form summary { list-style: none; }
+.schema-form summary::-webkit-details-marker { display: none; }
+.schema-form summary svg { color: var(--muted); }
+.schema-form details[open] > summary svg { transform: rotate(90deg); }
+.schema-form summary small {
+  min-width: 22px;
+  padding: 2px 6px;
+  margin-left: auto;
+  border-radius: 6px;
+  background: #eef2f8;
+  color: var(--sub);
+  text-align: center;
+  font-size: 12px;
+}
+.schema-form details[open] > summary, .schema-form summary:hover { color: var(--accent); }
+.schema-group { margin: 0 0 9px 6px; padding-left: 10px; border-left: 1px solid #d2e3f9; }
+.schema-group > .link { min-height: 32px; }
+.schema-item { align-items: flex-start; gap: 4px; padding-block: 0; }
+.schema-item > :first-child { min-width: 0; flex: 1; }
+.schema-item > input, .schema-item > button { margin-block: 5px; }
+.schema-item > .link { min-height: 32px; }
+@media (pointer: coarse) {
+  .schema-form input:not([type=checkbox]), .schema-form select { height: 36px; font-size: 16px; }
+  .schema-form input[type=checkbox] { width: 20px; height: 20px; }
+}

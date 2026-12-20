@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "marker": {"type": "string", "title": "Unfinished work marker", "minLength": 1, "default": "TODO"},
+    "include": {"type": "array", "items": {"type": "string"}, "default": ["**/*.go", "**/*.ts", "**/*.swift"]},
+    "useGitignore": {"type": "boolean", "default": true}
+  },
+  "required": ["marker"]
+}

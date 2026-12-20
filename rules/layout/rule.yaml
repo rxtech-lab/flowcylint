@@ -1,4 +1,5 @@
 id: layout
+description: Require files and JSON keys and restrict where code can live.
 interfaceVersion: 1
 languages: []
 module: rule.wasm

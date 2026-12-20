@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	sdk "flowcylint/sdk/v1"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 )
 
 //go:embed python.py

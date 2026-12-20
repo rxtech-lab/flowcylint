@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "flowcylint-registry",
+  "main": "worker.ts",
+  "routes": [{ "pattern": "lint.flowcy.dev", "custom_domain": true }],
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  }
+}

@@ -3,6 +3,8 @@ package tui
 import (
 	"fmt"
 	"strings"
+
+	"github.com/rxtech-lab/flowcylint/internal/policy"
 )
 
 // A project override can mask the current global value. Toggle the layer
@@ -78,4 +80,21 @@ func (m *model) preview() string {
 	end := min(len(m.results), m.offset+rows)
 	return fmt.Sprintf("%s  ·  %d–%d of %d\n\n%s\n\n↑/↓ scroll · PgUp/PgDown page · Esc back · q quit",
 		m.message, m.offset+1, end, len(m.results), strings.Join(m.results[m.offset:end], "\n"))
+}
+
+// Editing YAML can remove the selected plugin or change its option list.
+func (m *model) setPolicy(p policy.Policy) {
+	var id string
+	if m.index < len(m.p.Catalog) {
+		id = m.id()
+	}
+	m.p = p
+	m.index = min(m.index, len(p.Catalog)-1)
+	for i, rule := range p.Catalog {
+		if rule.ID == id {
+			m.index = i
+			break
+		}
+	}
+	m.cursor = min(m.cursor, len(m.fields())-1)
 }

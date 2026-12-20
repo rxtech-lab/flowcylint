@@ -1,4 +1,5 @@
 id: naming
+description: Check file and folder names against language and project conventions.
 interfaceVersion: 1
 languages:
 - go

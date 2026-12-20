@@ -1,6 +1,6 @@
 package gofacts
 
-import "flowcylint/sdk/v1"
+import "github.com/rxtech-lab/flowcylint/sdk/v1"
 
 type Fact struct {
 	Path, Kind, Name string

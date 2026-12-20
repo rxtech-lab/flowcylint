@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"time"
 
-	"flowcylint/internal/lsp"
-	sdk "flowcylint/sdk/v1"
-	"flowcylint/sdk/v1/swiftfacts"
+	"github.com/rxtech-lab/flowcylint/internal/lsp"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
+	"github.com/rxtech-lab/flowcylint/sdk/v1/swiftfacts"
 )
 
 type object = map[string]any

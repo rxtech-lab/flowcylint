@@ -14,8 +14,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	catalog "flowcylint"
-	wire "flowcylint/internal/lsp"
+	catalog "github.com/rxtech-lab/flowcylint"
+	wire "github.com/rxtech-lab/flowcylint/internal/lsp"
 )
 
 type object = wire.Object

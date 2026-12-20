@@ -2,11 +2,11 @@ package main
 
 import (
 	"encoding/json"
-	"flowcylint/sdk/v1/gofacts"
+	"github.com/rxtech-lab/flowcylint/sdk/v1/gofacts"
 	"fmt"
 	"strings"
 
-	sdk "flowcylint/sdk/v1"
+	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
 )
 
 func main() { sdk.Run(check) }

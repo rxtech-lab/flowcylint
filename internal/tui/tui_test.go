@@ -1,9 +1,9 @@
 package tui
 
 import (
-	catalog "flowcylint"
-	"flowcylint/internal/engine"
-	"flowcylint/internal/policy"
+	catalog "github.com/rxtech-lab/flowcylint"
+	"github.com/rxtech-lab/flowcylint/internal/engine"
+	"github.com/rxtech-lab/flowcylint/internal/policy"
 	tea "github.com/charmbracelet/bubbletea"
 	"testing"
 )

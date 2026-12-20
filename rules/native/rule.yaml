@@ -1,4 +1,5 @@
 id: native
+description: Report diagnostics from the native linters installed for each language.
 interfaceVersion: 1
 languages:
 - go

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	catalog "flowcylint"
-	"flowcylint/internal/policy"
+	catalog "github.com/rxtech-lab/flowcylint"
+	"github.com/rxtech-lab/flowcylint/internal/policy"
 )
 
 func TestRuleExcludeOption(t *testing.T) {

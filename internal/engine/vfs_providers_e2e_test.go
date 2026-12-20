@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowcylint/internal/policy"
+	"github.com/rxtech-lab/flowcylint/internal/policy"
 )
 
 func TestVFSE2EPluginGoStructurePackagesAndGitignore(t *testing.T) {
