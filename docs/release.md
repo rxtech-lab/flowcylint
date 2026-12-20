@@ -2,7 +2,7 @@
 
 Pull requests run `make test` and `make lint` on Linux and macOS. The Mac job also builds a local test archive with version `0.0.0`, extracts it using the same `ditto` command as RxCode, tests installing a matched pair, and checks the packaged CLI and stdio server against an isolated Xcode fixture. The fixture uses XcodeGen.
 
-On a push to `main`, the [release workflow](../.github/workflows/release.yaml) checks out full history and runs semantic-release in dry-run mode using the root `.releaserc`. A conventional commit that warrants no release skips packaging. A candidate version triggers the same tests and self-lint. The candidate job builds the WASI rules once and distributes their exact bytes to all native builds and the website job.
+Releases are triggered manually from `main` by dispatching the [Create a new release workflow](../.github/workflows/create-release.yaml), which invokes the reusable [release workflow](../.github/workflows/release.yaml). It checks out full history and runs semantic-release in dry-run mode using the root `.releaserc`. When no conventional commit warrants a release, packaging and publishing are skipped. A candidate version triggers the same tests and self-lint. The candidate job builds the WASI rules once and distributes their exact bytes to all native builds and the website job.
 
 Each of the five jobs builds from the candidate SHA and extracts its zip to a fresh directory. The job checks the binary's version, target, catalog digest, commit and protocol. It then loads a `.flowcycode/lint.yaml` policy, confirms that the runner skips an excluded file and tests the 400/401-line boundary. A second policy also enables SwiftUI inspection and `lsp-go`. With both the Swift helper and `gopls` unavailable, the CLI must identify both missing providers, return exit code `2` and retain the independent line-count error.
 
@@ -58,3 +58,16 @@ npm run test:browser
 ```
 
 For live editing, run `npm run dev` in `website/` after generating the registry and installing dependencies. The development server serves the website and API at `http://127.0.0.1:3000`. From the repository root, run `FLOWCYLINT_REGISTRY=http://127.0.0.1:3000 bin/flowcylint registry search --query naming` after `make runner` to test the local catalog.
+
+## Homebrew tap
+
+After GitHub publishes a release, the `homebrew` job downloads `manifest.json` from `v<version>`, renders `Formula/flowcylint.rb` with `scripts/homebrew.py`, and opens a pull request (with auto-merge enabled when supported) against `rxtech-lab/homebrew-tap` (or the repository configured in the `HOMEBREW_TAP_REPO` variable).
+
+Configure the GitHub Actions secret `HOMEBREW_TAP_TOKEN` with a fine-grained Personal Access Token (or GitHub App token) granted `Contents: Read and write` and `Pull requests: Read and write` on the tap repository. If `HOMEBREW_TAP_TOKEN` is unset, the workflow warns and skips the tap update.
+
+To regenerate the formula manually for an existing release tag:
+
+```sh
+gh release download "v$VERSION" --pattern manifest.json --dir .
+python3 -B scripts/homebrew.py --manifest manifest.json --output /path/to/homebrew-tap/Formula/flowcylint.rb
+```
