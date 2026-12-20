@@ -11,6 +11,7 @@ import (
 	"github.com/bmatcuk/doublestar/v4"
 	"github.com/gofrs/flock"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -24,6 +25,7 @@ type Settings struct {
 }
 type Params struct {
 	Root        string          `json:"root"`
+	FS          fs.FS           `json:"-"`
 	Scope       string          `json:"scope"`
 	ProjectOnly bool            `json:"projectOnly"`
 	Draft       json.RawMessage `json:"draft,omitempty"`
@@ -100,7 +102,15 @@ func (s Store) Resolve(q Params) (p Policy, err error) {
 		if q.ProjectOnly && scope == "global" {
 			continue
 		}
-		file, e := read(s.path(q.Root, scope))
+		var (
+			file policyFile
+			e    error
+		)
+		if scope == "project" && q.FS != nil {
+			file, e = readFS(q.FS, ".rxcode/lint.yaml")
+		} else {
+			file, e = read(s.path(q.Root, scope))
+		}
 		if e != nil {
 			return p, e
 		}

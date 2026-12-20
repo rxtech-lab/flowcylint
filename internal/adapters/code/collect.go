@@ -10,9 +10,9 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
 	"path"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -28,8 +28,24 @@ func documented(group *ast.CommentGroup) bool {
 }
 
 func Collect(ctx context.Context, root string, in sdk.Input) (json.RawMessage, error) {
+	return collect(ctx, root, os.DirFS(root), in)
+}
+
+func CollectFS(ctx context.Context, fsys fs.FS, in sdk.Input) (json.RawMessage, error) {
+	return collect(ctx, "", fsys, in)
+}
+
+func collect(ctx context.Context, root string, fsys fs.FS, in sdk.Input) (json.RawMessage, error) {
 	var facts gofacts.Facts
-	builds := toolEvidence(ctx, root, in, &facts)
+	var builds map[string]*buildInfo
+	if root != "" {
+		builds = toolEvidence(ctx, root, in, &facts)
+	} else {
+		boundaries, _ := in.Options["interfacePackages"].([]any)
+		if len(boundaries) > 0 || in.Options["runtimeCycles"] == true {
+			facts.Issues = append(facts.Issues, sdk.Coverage{Path: ".", Status: "unresolved", Message: "Go package evidence requires an OS directory root"})
+		}
+	}
 	for _, file := range in.Files {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -37,7 +53,7 @@ func Collect(ctx context.Context, root string, in sdk.Input) (json.RawMessage, e
 		if !strings.HasSuffix(file.Path, ".go") {
 			continue
 		}
-		src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file.Path)))
+		src, err := fs.ReadFile(fsys, file.Path)
 		set := token.NewFileSet()
 		var f *ast.File
 		if err == nil {

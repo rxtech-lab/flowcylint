@@ -131,6 +131,58 @@ func inventory(ctx context.Context, root string, exclude []string, gi *gitignore
 	return
 }
 
+func inventoryFS(ctx context.Context, fsys fs.FS, exclude []string, gi *gitignore, applyGitignore, count bool) (in sdk.Input, issues []sdk.Coverage) {
+	buf := make([]byte, 64*1024)
+	problem := func(name string, err error) {
+		issues = append(issues, sdk.Coverage{Path: name, Rule: "workspace", Status: "unresolved", Message: err.Error()})
+	}
+	err := fs.WalkDir(fsys, ".", func(name string, d fs.DirEntry, err error) error {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err != nil {
+			problem(name, err)
+			return nil
+		}
+		if d.Type()&fs.ModeSymlink != 0 {
+			return nil
+		}
+		if name != "." && (ignored(name, d.IsDir(), exclude) || (applyGitignore && gi.ignored(name, d.IsDir()))) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() {
+			if gi != nil {
+				gi.loadDirFS(fsys, name)
+			}
+			in.Dirs = append(in.Dirs, name)
+			return nil
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		record := sdk.File{Path: name}
+		if count {
+			f, e := fsys.Open(name)
+			if e == nil {
+				record.Lines, e = lines(f, buf)
+				f.Close()
+			}
+			if e != nil {
+				problem(name, e)
+			}
+		}
+		in.Files = append(in.Files, record)
+		return nil
+	})
+	if err != nil {
+		problem(".", err)
+	}
+	return
+}
+
 // Git's NUL format keeps both sides of renames intact, including spaces.
 // If no usable index exists we conservatively rescan the working tree.
 func changes(ctx context.Context, root string, paths []string, changed bool) map[string]bool {

@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -58,6 +60,45 @@ func read(defaultPath string) (policyFile, error) {
 	// Include the extension and the original bytes so renames and even
 	// comment-only edits invalidate an open draft.
 	ext := filepath.Ext(f.path)
+	f.revision = fmt.Sprintf("%s:%x", ext, sha256.Sum256(data))
+	if ext != ".json" {
+		data, err = yamlutil.ToJSON(data)
+		if err != nil {
+			return f, fmt.Errorf("%s: %w", f.path, err)
+		}
+	}
+	f.data = data
+	return f, nil
+}
+
+func readFS(fsys fs.FS, defaultPath string) (policyFile, error) {
+	var f policyFile
+	base := strings.TrimSuffix(defaultPath, ".yaml")
+	for _, ext := range []string{".yaml", ".yml", ".json"} {
+		name := base + ext
+		info, err := fs.Lstat(fsys, name)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return f, err
+		}
+		if !info.Mode().IsRegular() {
+			return f, fmt.Errorf("expected a regular policy file at %s", name)
+		}
+		if f.path != "" {
+			return f, fmt.Errorf("conflicting policy files: keep only one of %s and %s", f.path, name)
+		}
+		f.path = name
+	}
+	if f.path == "" {
+		return policyFile{defaultPath, "absent", []byte(`{"schemaVersion":1,"rules":{}}`)}, nil
+	}
+	data, err := fs.ReadFile(fsys, f.path)
+	if err != nil {
+		return f, err
+	}
+	ext := path.Ext(f.path)
 	f.revision = fmt.Sprintf("%s:%x", ext, sha256.Sum256(data))
 	if ext != ".json" {
 		data, err = yamlutil.ToJSON(data)

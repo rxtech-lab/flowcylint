@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 
 	sdk "flowcylint/sdk/v1"
@@ -15,6 +15,10 @@ import (
 // Configuration inspects only files already selected by the host. The
 // portable guest receives key presence, never configuration values.
 func Configuration(ctx context.Context, root string, in sdk.Input) (json.RawMessage, error) {
+	return ConfigurationFS(ctx, os.DirFS(root), in)
+}
+
+func ConfigurationFS(ctx context.Context, fsys fs.FS, in sdk.Input) (json.RawMessage, error) {
 	requirements, _ := in.Options["requiredKeys"].([]any)
 	if len(requirements) == 0 {
 		return nil, nil
@@ -35,7 +39,7 @@ func Configuration(ctx context.Context, root string, in sdk.Input) (json.RawMess
 			continue
 		}
 		var object map[string]any
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		data, err := fs.ReadFile(fsys, name)
 		if err == nil {
 			err = json.Unmarshal(data, &object)
 		}
