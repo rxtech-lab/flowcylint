@@ -1,0 +1,45 @@
+# Xcode, SwiftPM and downloaded toolchains
+.toolchains/
+*.xctoolchain/
+*.xcresult/
+*.xcarchive/
+*.dSYM/
+*.app/
+xcuserdata/
+SourcePackages/
+**/packages/checkouts/
+**/packages/repositories/
+**/packages/artifacts/
+
+# Android and Gradle
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+
+# Web dependency caches and generated output
+.pnpm-store/
+**/.yarn/cache/
+.svelte-kit/
+.nuxt/
+.turbo/
+.parcel-cache/
+*.tsbuildinfo
+*.min.js
+*.min.css
+*.js.map
+*.css.map
+
+# Python caches and test output
+.mypy_cache/
+.tox/
+.nox/
+*.egg-info/
+*.pyc
+.coverage
+.nyc_output/
+playwright-report/
+
+# Local metadata
+.DS_Store
+Thumbs.db

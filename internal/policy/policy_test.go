@@ -141,7 +141,7 @@ func TestRuleExcludeAndGitignorePolicy(t *testing.T) {
 		if _, ok := eff.Options["exclude"].([]any); !ok {
 			t.Fatalf("%s missing default exclude option", r.ID)
 		}
-		if eff.Options["useGitignore"] != false {
+		if eff.Options["useGitignore"] != true {
 			t.Fatalf("%s missing default useGitignore option", r.ID)
 		}
 	}

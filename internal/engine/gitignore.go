@@ -1,6 +1,7 @@
 package engine
 
 import (
+	_ "embed"
 	"flowcylint/sdk/v1"
 	"os"
 	"path"
@@ -25,8 +26,13 @@ type gitignore struct {
 	rules  []ignoreRule
 }
 
+//go:embed defaults.gitignore
+var defaultIgnores string
+
 func newGitignore(root string) *gitignore {
 	g := &gitignore{}
+	// Repository patterns, including negations, take precedence.
+	g.loadPatterns("", defaultIgnores)
 	gitRoot, gitDir := findGitRoot(root)
 	if gitRoot == "" {
 		g.loadFile("", filepath.Join(root, ".gitignore"))
@@ -105,7 +111,11 @@ func (g *gitignore) loadFile(base, filePath string) {
 	if err != nil {
 		return
 	}
-	for _, line := range strings.Split(string(data), "\n") {
+	g.loadPatterns(base, string(data))
+}
+
+func (g *gitignore) loadPatterns(base, patterns string) {
+	for _, line := range strings.Split(patterns, "\n") {
 		if rule, ok := parseIgnoreLine(base, line); ok {
 			g.rules = append(g.rules, rule)
 		}

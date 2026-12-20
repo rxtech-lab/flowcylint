@@ -115,6 +115,16 @@ func (s Store) Resolve(q Params) (p Policy, err error) {
 			return p, fmt.Errorf("%s: %w", scope, err)
 		}
 	}
+	// An explicit workspace opt-out replaces the rule defaults, while
+	// preserving individual rules that explicitly opt in.
+	if !p.UseGitignore && p.Sources["useGitignore"] != "catalog" {
+		for _, cfg := range p.Effective {
+			if cfg.Sources["options.useGitignore"] == "catalog" {
+				cfg.Options["useGitignore"] = false
+				cfg.Sources["options.useGitignore"] = p.Sources["useGitignore"]
+			}
+		}
+	}
 	return p, nil
 }
 func (p *Policy) merge(scope string, data []byte) error {

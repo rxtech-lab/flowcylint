@@ -123,11 +123,16 @@ func TestUseGitignoreWorkspacePerRuleAndCLI(t *testing.T) {
 	}
 	defer e.Close()
 
-	// Default: gitignore is off, so all 4 long files are flagged.
+	// Defaults honor the repository, including negations.
 	baseDraft := `{"schemaVersion":1,"rules":{"max-file-lines":{"enabled":true,"options":{"maxLines":400}}}}`
 	rep, err := e.Scan(t.Context(), Query{Params: policy.Params{Root: root, Draft: []byte(baseDraft)}}, nil)
+	if err != nil || len(rep.Findings) != 2 {
+		t.Fatalf("default scan findings = %d (err=%v), want 2: %+v", len(rep.Findings), err, rep.Findings)
+	}
+	baseDraft = `{"schemaVersion":1,"useGitignore":false}`
+	rep, err = e.Scan(t.Context(), Query{Params: policy.Params{Root: root, Draft: []byte(baseDraft)}}, nil)
 	if err != nil || len(rep.Findings) != 4 {
-		t.Fatalf("default scan findings = %d (err=%v), want 4: %+v", len(rep.Findings), err, rep.Findings)
+		t.Fatalf("workspace opt-out findings = %d (err=%v), want 4", len(rep.Findings), err)
 	}
 
 	// Workspace-level policy useGitignore: true -> only keep.gen.go and normal.go are flagged.
@@ -207,5 +212,52 @@ func TestGitignoreSymlinkSkipped(t *testing.T) {
 	gi := newGitignore(root)
 	if gi.ignored("main.go", false) {
 		t.Fatal("symlinked .gitignore should not be loaded")
+	}
+}
+
+func TestDefaultSizeRules(t *testing.T) {
+	rules, _, err := catalog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	for _, path := range []string{
+		"Sources/App.swift", "Sources/View.swift", "Sources/package-lock.json",
+		"Sources/Localizable.xcstrings", "Sources/go.sum", "Sources/bun.lock",
+		"App.xcodeproj/project.pbxproj", "Package.resolved", "output/Report.xcresult/Data/file",
+		".toolchains/sdk/a.swift", "undefined/packages/checkouts/lib/a.swift",
+		"undefined/packages/checkouts/lib/b.swift", "SourcePackages/checkouts/lib/c.swift",
+		"web/assets/app.min.js", "android/.gradle/cache", "app/.mypy_cache/state",
+	} {
+		writeFile(t, root, path, strings.Repeat("x\n", 401))
+	}
+	e, err := New(t.Context(), policy.Store{Catalog: rules, ConfigDir: t.TempDir()}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	scan := func(lineOptions string) []string {
+		t.Helper()
+		draft := `{"schemaVersion":1,"rules":{"max-folder-files":{"enabled":true,"options":{"maxFiles":1}},"max-file-lines":{"options":` + lineOptions + `}}}`
+		rep, err := e.Scan(t.Context(), Query{Params: policy.Params{Root: root, Draft: []byte(draft)}}, nil)
+		if err != nil || rep.ExitCode != 1 {
+			t.Fatalf("unexpected report: %+v, err=%v", rep, err)
+		}
+		var findings []string
+		for _, f := range rep.Findings {
+			findings = append(findings, f.Path)
+			if f.Rule == "max-folder-files" && !strings.Contains(f.Message, "2 immediate files") {
+				t.Fatalf("incorrect folder count: %+v", f)
+			}
+		}
+		return findings
+	}
+	// No project ignore file or explicit useGitignore flags.
+	if got := scan("{}"); strings.Join(got, ",") != "Sources/App.swift,Sources/View.swift,Sources" {
+		t.Fatalf("default findings: %v", got)
+	}
+	// Overriding file length exclusions must not change the folder count.
+	if got := scan(`{"exclude":[]}`); len(got) != 9 {
+		t.Fatalf("expected 8 long files and one folder: %v", got)
 	}
 }

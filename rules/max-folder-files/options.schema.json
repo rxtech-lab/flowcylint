@@ -26,12 +26,30 @@
         "type": "string",
         "minLength": 1
       },
-      "default": []
+      "default": [
+        "**/project.pbxproj",
+        "**/*.xcstrings",
+        "**/Package.resolved",
+        "**/Podfile.lock",
+        "**/package-lock.json",
+        "**/npm-shrinkwrap.json",
+        "**/yarn.lock",
+        "**/pnpm-lock.yaml",
+        "**/bun.lock",
+        "**/bun.lockb",
+        "**/go.sum",
+        "**/Cargo.lock",
+        "**/Gemfile.lock",
+        "**/poetry.lock",
+        "**/uv.lock",
+        "**/Pipfile.lock",
+        "**/gradle.lockfile"
+      ]
     },
     "useGitignore": {
       "type": "boolean",
       "title": "Use .gitignore exclusions",
-      "default": false
+      "default": true
     }
   },
   "additionalProperties": false
