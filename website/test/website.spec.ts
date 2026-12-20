@@ -79,7 +79,12 @@ for (const mobile of [false, true]) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await checkHighlighting(page);
     await page.getByRole("button", { name: "Run lint" }).click();
-    await expect(page.locator(".diagnostics")).toContainText("4 lines exceeds", { timeout: 15000 });
+    const diag = page.locator(".code-pane .diagnostics");
+    await expect(diag).toContainText("4 lines exceeds", { timeout: 15000 });
+    await expect(page.locator(".code-pane .monaco-editor .editor-error-line")).toBeVisible();
+    const diagBox = await diag.boundingBox();
+    const editorBox = await page.locator(".code-pane .monaco-wrap").boundingBox();
+    expect(diagBox!.y + diagBox!.height).toBeLessThanOrEqual(editorBox!.y + 1);
     await checkLayout(page, "playground" + suffix);
   });
 }
