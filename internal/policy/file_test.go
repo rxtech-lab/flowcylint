@@ -43,7 +43,7 @@ func TestPolicyFormats(t *testing.T) {
 			if ext == "json" {
 				input = `{"schemaVersion":1,"rules":{"max-file-lines":{"enabled":false}}}`
 			}
-			file := filepath.Join(q.Root, ".rxcode", "lint."+ext)
+			file := filepath.Join(q.Root, ".flowcycode", "lint."+ext)
 			write(t, file, input)
 			p, err := s.Resolve(q)
 			if err != nil {
@@ -64,6 +64,18 @@ func TestPolicyFormats(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("ignores rxcode dir", func(t *testing.T) {
+		q := Params{Root: t.TempDir()}
+		write(t, filepath.Join(q.Root, ".rxcode", "lint.yaml"), "schemaVersion: 1\nrules:\n  max-file-lines:\n    enabled: false\n")
+		p, err := s.Resolve(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Revision != "absent" || !p.Effective["max-file-lines"].Enabled {
+			t.Fatalf("unexpectedly loaded .rxcode policy: revision=%s enabled=%v", p.Revision, p.Effective["max-file-lines"].Enabled)
+		}
+	})
 }
 
 func TestPolicyFileConflicts(t *testing.T) {

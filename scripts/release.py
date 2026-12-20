@@ -62,8 +62,8 @@ def exercise(folder, name, expected):
     actual = json.loads(subprocess.check_output([binary, "version"], cwd=folder))
     require(all(actual.get(k) == v for k, v in expected.items()), f"Wrong runner identity: {actual}")
     project = folder / "Smoke"
-    (project / ".rxcode").mkdir(parents=True)
-    policy = project / ".rxcode/lint.yaml"
+    (project / ".flowcycode").mkdir(parents=True)
+    policy = project / ".flowcycode/lint.yaml"
     # This file exceeds the default limit. It must only pass if the packaged
     # runner actually loads and applies the project's YAML exclusion.
     (project / "generated.go").write_text("package smoke\n" + "\n" * 400)

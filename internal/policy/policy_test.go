@@ -75,7 +75,7 @@ func TestLayersAndConflicts(t *testing.T) {
 			t.Fatal("accepted", bad)
 		}
 	}
-	if _, e = os.Stat(filepath.Join(q.Root, ".rxcode", "lint.yaml")); e != nil {
+	if _, e = os.Stat(filepath.Join(q.Root, ".flowcycode", "lint.yaml")); e != nil {
 		t.Fatal(e)
 	}
 }

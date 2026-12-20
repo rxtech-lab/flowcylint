@@ -4,7 +4,8 @@
 **/rule.wasm
 /dist/
 *.lock.tmp
-.rxcode/lint.json.lock
+.flowcycode/lint.json.lock
 .DS_Store
 __pycache__/
-.rxcode/lint.yaml.lock
+.flowcycode/lint.yaml.lock
+.flowcycode/lint.yml.lock
