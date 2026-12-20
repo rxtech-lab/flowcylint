@@ -63,7 +63,7 @@ test.describe("mobile playground", () => {
     await expect(results).not.toContainText("4 lines exceeds");
     await page.getByRole("checkbox", { name: "Enable naming" }).uncheck();
     await expect(run).toBeDisabled();
-    await expect(results).not.toContainText("user_name.ts");
+    await expect(results).toHaveCount(0);
   });
 });
 

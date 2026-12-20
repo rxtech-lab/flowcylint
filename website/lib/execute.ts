@@ -2,7 +2,13 @@ import { ConsoleStdout, File, OpenFile, WASI } from "@bjorn3/browser_wasi_shim";
 import type { Rule } from "./registry";
 
 export type Workspace = { rule: Rule; files: Record<string, string>; options: object };
-export type Issue = { path: string; message: string; range?: { start?: { line?: number } } };
+export type Position = { line?: number; character?: number };
+export type Issue = {
+  path: string;
+  message: string;
+  severity?: string;
+  range?: { start?: Position; end?: Position };
+};
 export type Report = { findings: Issue[]; coverage: Issue[] };
 
 async function invoke(bytes: ArrayBuffer, json: string, prepare = false) {

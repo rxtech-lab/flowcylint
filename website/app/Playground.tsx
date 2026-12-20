@@ -11,6 +11,7 @@ import { runRule } from "../lib/playground";
 import type { Rule, Source } from "../lib/registry";
 import { Dialog, RuleIcon, Status } from "./common";
 import CodeEditor from "./playground/CodeEditor";
+import type { EditorMarker } from "./playground/MonacoEditor";
 import RuleInstaller from "./playground/RuleInstaller";
 import SchemaForm from "./playground/SchemaForm";
 import "./playground/playground.css";
@@ -273,12 +274,31 @@ export default function Playground({ rule, source, catalog, requested = false }:
 
   const allErrors = outcomes?.filter(o => o.error) ?? [];
   const allIssues: { ruleId: string; issue: Issue }[] = [];
+  const issueCountByFile = new Map<string, number>();
   for (const outcome of outcomes ?? []) {
     if (!outcome.report) continue;
     for (const issue of [...outcome.report.findings, ...outcome.report.coverage]) {
       allIssues.push({ ruleId: outcome.ruleId, issue });
+      if (issue.path) {
+        issueCountByFile.set(issue.path, (issueCountByFile.get(issue.path) ?? 0) + 1);
+      }
     }
   }
+  const orderedIssues = [
+    ...allIssues.filter(({ issue }) => issue.path === activeFile),
+    ...allIssues.filter(({ issue }) => issue.path !== activeFile),
+  ];
+  const activeFileMarkers: EditorMarker[] = allIssues
+    .filter(({ issue }) => issue.path === activeFile)
+    .map(({ ruleId, issue }) => ({
+      ruleId,
+      message: issue.message,
+      startLine: typeof issue.range?.start?.line === "number" ? issue.range.start.line + 1 : 1,
+      startColumn: typeof issue.range?.start?.character === "number" ? issue.range.start.character + 1 : undefined,
+      endLine: typeof issue.range?.end?.line === "number" ? issue.range.end.line + 1 : undefined,
+      endColumn: typeof issue.range?.end?.character === "number" ? issue.range.end.character + 1 : undefined,
+      severity: issue.severity?.toLowerCase() === "warning" ? "warning" : "error",
+    }));
   const optionsValid = isValidJSONObject(activeOptions);
 
   return <div className="play-shell">
@@ -365,11 +385,16 @@ export default function Playground({ rule, source, catalog, requested = false }:
             </button>
           </div>
           <div className="rail-list">
-            {Object.keys(files).map(name => <button type="button" className="file-btn" key={name}
-              aria-pressed={name === activeFile}
-              onClick={() => { setActiveFile(name); setJumpLine(undefined); }}>
-              <File size={14} /> {name}
-            </button>)}
+            {Object.keys(files).map(name => {
+              const count = issueCountByFile.get(name) ?? 0;
+              return <button type="button" className="file-btn" key={name}
+                aria-pressed={name === activeFile}
+                onClick={() => { setActiveFile(name); setJumpLine(undefined); }}>
+                <File size={14} />
+                <span className="file-name">{name}</span>
+                {count > 0 && <span className="rule-badge err">{count}</span>}
+              </button>;
+            })}
           </div>
         </section>
       </aside>
@@ -401,6 +426,46 @@ export default function Playground({ rule, source, catalog, requested = false }:
             </button>
           </div>
         </div>
+        {outcomes && (
+          <section className={"diagnostics" + (allErrors.length === 0 && allIssues.length === 0 ? " clean" : "")} aria-live="polite">
+            {allErrors.length === 0 && allIssues.length === 0 ? (
+              <div className="diag-clean">
+                <CircleCheck size={15} />
+                <span>No findings</span>
+                <span className="play-hint">
+                  Checked {outcomes.length} {outcomes.length === 1 ? "rule" : "rules"} across {Object.keys(files).length} {Object.keys(files).length === 1 ? "file" : "files"}
+                </span>
+              </div>
+            ) : (
+              <div className="diag-list">
+                {allErrors.map(entry => (
+                  <div className="diag-alert" role="alert" key={"err-" + entry.ruleId}>
+                    <CircleAlert size={15} />
+                    <span className="diag-rule">{entry.ruleId}</span>
+                    <span className="diag-msg">{entry.error}</span>
+                  </div>
+                ))}
+                {orderedIssues.map(({ ruleId, issue }, i) => {
+                  const line = issue.range?.start?.line;
+                  const loc = issue.path + (typeof line === "number" && Number.isInteger(line) ? ":" + (line + 1) : "");
+                  const inActive = issue.path === activeFile;
+                  return (
+                    <div className={"diag-item" + (inActive ? " current" : "")} key={ruleId + "-" + i}>
+                      <CircleAlert size={15} />
+                      <span className="diag-rule">{ruleId}</span>
+                      {Object.hasOwn(files, issue.path) ? (
+                        <button type="button" className="diag-loc" onClick={() => jumpToIssue(issue)}>{loc}</button>
+                      ) : (
+                        <span className="diag-loc-static">{loc || "workspace"}</span>
+                      )}
+                      <span className="diag-msg">{issue.message}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
         <div className="monaco-wrap">
           <CodeEditor
             path={activeFile}
@@ -411,6 +476,7 @@ export default function Playground({ rule, source, catalog, requested = false }:
             }}
             readOnly={running}
             line={jumpLine}
+            markers={activeFileMarkers}
             label="File contents"
           />
         </div>
@@ -472,45 +538,6 @@ export default function Playground({ rule, source, catalog, requested = false }:
         </details>
       </section>
     </div>
-
-    <section className="diagnostics" aria-live="polite">
-      <div className="diag-head">
-        <h3>
-          Results
-          {outcomes && <span className="count">{allIssues.length + allErrors.length}</span>}
-        </h3>
-        {outcomes && <span className="play-hint">
-          Checked {outcomes.length} {outcomes.length === 1 ? "rule" : "rules"} across {Object.keys(files).length} {Object.keys(files).length === 1 ? "file" : "files"}
-        </span>}
-      </div>
-      <div className="diag-body">
-        {!outcomes ? (
-          <p className="diag-placeholder">
-            {enabledEntries.length === 0
-              ? "Enable at least one rule to run lint."
-              : "Run lint to check the virtual files against your enabled rules."}
-          </p>
-        ) : allErrors.length === 0 && allIssues.length === 0 ? (
-          <p className="diag-clean"><CircleCheck size={16} /> No findings</p>
-        ) : <>
-          {allErrors.map(entry => <div className="diag-alert" role="alert" key={"err-" + entry.ruleId}>
-            <CircleAlert size={16} />
-            <span className="diag-rule">{entry.ruleId}</span>
-            <span className="diag-msg">{entry.error}</span>
-          </div>)}
-          {allIssues.map(({ ruleId, issue }, i) => {
-            const line = issue.range?.start?.line;
-            const loc = issue.path + (typeof line === "number" && Number.isInteger(line) ? ":" + (line + 1) : "");
-            return <div className="diag-item" key={ruleId + "-" + i}>
-              <CircleAlert size={16} />
-              <span className="diag-rule">{ruleId}</span>
-              <button type="button" className="diag-loc" onClick={() => jumpToIssue(issue)}>{loc}</button>
-              <span className="diag-msg">{issue.message}</span>
-            </div>;
-          })}
-        </>}
-      </div>
-    </section>
 
     {storageWarning && <p className="storage-note">Browser storage is unavailable. Rule selection and options won’t be saved.</p>}
 
