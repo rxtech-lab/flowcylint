@@ -24,6 +24,32 @@ The publish job requires the full set of five archives and matching receipts. It
 
 To exercise signing and failure cases locally with a disposable key and synthetic receipts, run `python3 -B scripts/release_test.py` with OpenSSL 3 on macOS or Linux. This test never publishes a release.
 
+## npm
+
+Pull requests test an offline npm install on Linux and macOS. Both jobs check the CLI identity and lint exit code. The Mac job also runs the Swift helper installed from the package.
+
+Before creating the Git tag, the release workflow packs the verified native binaries and tests a Linux x64 install. It uploads the launcher and five platform packages as the `npm-tarballs` artifact and records each tarball's SHA-256 checksum for the publishing job. The template in `npm/cli` stays private.
+
+After GitHub Release succeeds, the `npm` job publishes the following packages to the public npm registry at the same version. It verifies each tarball's SHA-512 integrity before continuing. The launcher pins every platform dependency to that exact version.
+
+- `flowcylint-darwin-arm64`
+- `flowcylint-linux-x64` and `flowcylint-linux-arm64`
+- `flowcylint-win32-x64` and `flowcylint-win32-arm64`
+- `flowcylint` (published last)
+
+GitHub Actions uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) through OIDC. Both the caller and the npm job grant `id-token: write`. No npm token secret is needed. The trusted workflow is the caller, `create-release.yaml`, with no environment.
+
+For each new package, first publish its verified tarball locally with an interactive npm login and two-factor authentication. Publish native packages before the launcher. Then configure and check the publisher from an authenticated terminal, replacing `PACKAGE` with the package name.
+
+```sh
+npm trust github PACKAGE --repo rxtech-lab/flowcylint --file create-release.yaml --allow-publish
+npm trust list PACKAGE
+```
+
+If publication fails, fix the credentials or registry issue and rerun the failed job in the same Actions run. It reuses the uploaded tarballs, skips identical versions and stops if an existing version has different bytes.
+
+To test locally on Linux or Apple Silicon without publishing, run `make all VERSION=0.0.0` followed by `python3 -B scripts/npm_release_test.py`. The test uses the host runner and fixture files for the other targets.
+
 ## Registry and Cloudflare
 
 The website job generates the [registry](plugins.md#registry-api) with the candidate version, including each rule's input facts and options schema. It builds the Next.js static export, runs a Wrangler dry run and uploads `website/out/`. Before publishing, the workflow checks the version and module SHA-256 values in the generated index. GitHub receives `flowcylint-registry.json` and one `<id>.wasm` per entry, including each language-specific LSP rule.

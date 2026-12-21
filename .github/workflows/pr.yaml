@@ -21,7 +21,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           make test
-          make lint
+          make lint VERSION=0.0.0
           python3 -B scripts/release_test.py
           python3 -B scripts/homebrew_test.py
       - uses: actions/setup-node@v7
@@ -45,6 +45,14 @@ jobs:
           npm run test:browser
       - if: runner.os == 'macOS'
         run: bash scripts/check-providers.sh
+      - name: Test npm packaging, native installation and publication order
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            pair=$(mktemp -d "$RUNNER_TEMP/npm-cli.XXXXXXXX")
+            ditto -x -k dist/flowcylint-darwin-arm64.zip "$pair"
+            export FLOWCYLINT_BIN="$pair/flowcylint"
+          fi
+          python3 -B scripts/npm_release_test.py
 
   test:
     needs: checks

@@ -142,6 +142,7 @@ jobs:
     outputs:
       configured: ${{ steps.cloudflare.outputs.configured }}
       homebrew_configured: ${{ steps.homebrew.outputs.configured }}
+      npm_checksums: ${{ steps.npm.outputs.checksums }}
     needs: [candidate, package, website]
     runs-on: ubuntu-24.04
     permissions:
@@ -178,6 +179,25 @@ jobs:
         run: python3 scripts/release.py verify
         env:
           FLOWCYLINT_VERIFY_KEY: ${{ vars.FLOWCYLINT_VERIFY_KEY }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Pack npm tarballs and test an offline CLI install
+        id: npm
+        run: |
+          python3 -B scripts/npm_release.py pack
+          {
+            echo 'checksums<<EOF'
+            sha256sum dist/npm/*.tgz
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-tarballs
+          path: dist/npm/*.tgz
+          if-no-files-found: error
+          overwrite: true
       - name: Tag and publish the tested archives
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -215,6 +235,35 @@ jobs:
             echo "::warning::Homebrew tap update skipped. Set HOMEBREW_TAP_TOKEN to publish Formula/flowcylint.rb automatically. See docs/release.md."
             echo "Homebrew tap update pending. Configure HOMEBREW_TAP_TOKEN to publish automatically." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  npm:
+    needs: [candidate, publish]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-tarballs
+          path: dist/npm
+      - name: Verify the downloaded tarballs against the tested build
+        env:
+          CHECKSUMS: ${{ needs.publish.outputs.npm_checksums }}
+        run: echo "$CHECKSUMS" | sha256sum --strict -c -
+      - name: Publish via npm OIDC and verify native packages before the launcher
+        run: python3 -B scripts/npm_release.py publish
+        env:
+          VERSION: ${{ needs.candidate.outputs.version }}
+          CATALOG: ${{ needs.candidate.outputs.catalog }}
 
   deploy:
     needs: publish

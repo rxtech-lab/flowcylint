@@ -4,6 +4,31 @@ Run the same project checks from the command line, the terminal editor, CI, and 
 
 ## How to install
 
+### Bun or npm
+
+Run checks without a global install using Bun or npm:
+
+```sh
+bunx flowcylint check
+npx flowcylint check
+```
+
+For a project, install the CLI as a development dependency and commit the lockfile:
+
+```sh
+npm install --save-dev flowcylint
+npx flowcylint check --project-only
+```
+
+To use the `flowcylint` command everywhere:
+
+```sh
+npm install --global flowcylint
+flowcylint version
+```
+
+Keep optional dependencies enabled. They supply the native CLI for macOS (Apple Silicon), Linux (x64 or arm64), and Windows (x64 or arm64). The macOS package includes the Swift helper. The launcher uses Node.js. With Bun alone, run `bunx --bun flowcylint check`.
+
 ### Homebrew (macOS and Linux)
 
 ```sh
@@ -65,4 +90,4 @@ More details live in [`docs/`](docs/):
 - [Layout, folder limits, and naming rules](docs/layout.md)
 - [Go structure, boundaries, and native tool checks](docs/code.md)
 - [SwiftUI environment checks](docs/swiftui.md)
-- [Release automation, signing, Cloudflare, and Homebrew tap](docs/release.md)
+- [Release automation, signing, npm, Cloudflare, and Homebrew tap](docs/release.md)
