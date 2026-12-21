@@ -18,8 +18,7 @@ function resolveBinary() {
   if (require(manifest).version !== version) {
     throw new Error(`Expected ${name}@${version}. Reinstall flowcylint.`);
   }
-  const executable = process.platform === 'win32' ? 'flowcylint.exe' : 'flowcylint';
-  return path.join(path.dirname(manifest), 'bin', executable);
+  return path.join(path.dirname(manifest), 'bin', 'flowcylint');
 }
 
 function fail(error) {

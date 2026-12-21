@@ -27,7 +27,9 @@ npm install --global flowcylint
 flowcylint version
 ```
 
-Keep optional dependencies enabled. They supply the native CLI for macOS (Apple Silicon), Linux (x64 or arm64), and Windows (x64 or arm64). The macOS package includes the Swift helper. The launcher uses Node.js. With Bun alone, run `bunx --bun flowcylint check`.
+Keep optional dependencies enabled. They supply the native CLI for macOS (Apple Silicon) and Linux (x64 or arm64). The macOS package includes the Swift helper. The launcher uses Node.js. With Bun alone, run `bunx --bun flowcylint check`.
+
+On Windows, download the x64 or arm64 archive from [GitHub Releases](https://github.com/rxtech-lab/flowcylint/releases/latest).
 
 ### Homebrew (macOS and Linux)
 

@@ -12,15 +12,16 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 from zipfile import ZipFile
 
-from release import TARGETS, manifest, metadata, require, run
+from release import manifest, metadata, require, run
 
 REGISTRY = "https://registry.npmjs.org"
 TEMPLATE = Path("npm/cli")
+NPM_TARGETS = ("darwin-arm64", "linux-amd64", "linux-arm64")
 
 
 def platform_for(target):
     system, arch = target.split("-")
-    return ("win32" if system == "windows" else system, "x64" if arch == "amd64" else arch)
+    return system, "x64" if arch == "amd64" else arch
 
 
 def native_name(target):
@@ -35,7 +36,7 @@ def pack(dist, output, meta):
     launcher = json.loads((TEMPLATE / "package.json").read_text())
     del launcher["private"]
     launcher["version"] = version
-    launcher["optionalDependencies"] = {native_name(t): version for t in TARGETS}
+    launcher["optionalDependencies"] = {native_name(t): version for t in NPM_TARGETS}
     output.mkdir(parents=True, exist_ok=True)
 
     with TemporaryDirectory() as directory:
@@ -46,12 +47,12 @@ def pack(dist, output, meta):
             (folder / "package.json").write_text(json.dumps(package, indent=2) + "\n")
             run("npm", "pack", "--ignore-scripts", "--silent", "--pack-destination", output, folder)
 
-        for target in TARGETS:
+        for target in NPM_TARGETS:
             system, arch = platform_for(target)
             name = native_name(target)
             folder = stage / name / "bin"
             folder.mkdir(parents=True)
-            files = ["flowcylint.exe" if system == "win32" else "flowcylint"]
+            files = ["flowcylint"]
             if system == "darwin":
                 files.append("flowcylint-swift")
             with ZipFile(dist / f"flowcylint-{target}.zip") as source:
@@ -103,7 +104,7 @@ def lookup(name, version):
 
 def publish(output, version):
     # A failed job can resume only when published tarballs match byte for byte.
-    for name in [*(native_name(t) for t in TARGETS), "flowcylint"]:
+    for name in [*(native_name(t) for t in NPM_TARGETS), "flowcylint"]:
         archive = output.resolve() / f"{name}-{version}.tgz"
         digest = hashlib.sha512(archive.read_bytes()).digest()
         expected = "sha512-" + base64.b64encode(digest).decode()

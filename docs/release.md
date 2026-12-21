@@ -28,13 +28,12 @@ To exercise signing and failure cases locally with a disposable key and syntheti
 
 Pull requests test an offline npm install on Linux and macOS. Both jobs check the CLI identity and lint exit code. The Mac job also runs the Swift helper installed from the package.
 
-Before creating the Git tag, the release workflow packs the verified native binaries and tests a Linux x64 install. It uploads the launcher and five platform packages as the `npm-tarballs` artifact and records each tarball's SHA-256 checksum for the publishing job. The template in `npm/cli` stays private.
+Before creating the Git tag, the release workflow packs the verified macOS and Linux binaries and tests a Linux x64 install. It uploads the launcher and three platform packages as the `npm-tarballs` artifact and records each tarball's SHA-256 checksum for the publishing job. The template in `npm/cli` stays private. Windows archives remain part of the signed GitHub Release and are excluded from npm.
 
 After GitHub Release succeeds, the `npm` job publishes the following packages to the public npm registry at the same version. It verifies each tarball's SHA-512 integrity before continuing. The launcher pins every platform dependency to that exact version.
 
 - `flowcylint-darwin-arm64`
 - `flowcylint-linux-x64` and `flowcylint-linux-arm64`
-- `flowcylint-win32-x64` and `flowcylint-win32-arm64`
 - `flowcylint` (published last)
 
 GitHub Actions uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) through OIDC. Both the caller and the npm job grant `id-token: write`. No npm token secret is needed. The trusted workflow is the caller, `create-release.yaml`, with no environment.

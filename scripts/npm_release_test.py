@@ -14,6 +14,8 @@ from zipfile import ZipFile
 import npm_release as npm
 import release
 
+NATIVE_PACKAGES = ["flowcylint-darwin-arm64", "flowcylint-linux-x64", "flowcylint-linux-arm64"]
+
 
 def fixtures(dist, runner):
     identity = json.loads(subprocess.check_output([runner, "version"]))
@@ -52,18 +54,17 @@ class NpmTests(unittest.TestCase):
                 self.assertNotIn("private", launcher)
                 self.assertEqual(launcher["version"], version)
                 self.assertEqual(launcher["bin"], {"flowcylint": "bin/flowcylint.cjs"})
-                self.assertEqual(len(launcher["optionalDependencies"]), len(release.TARGETS))
+                self.assertEqual(launcher["optionalDependencies"], dict.fromkeys(NATIVE_PACKAGES, version))
+            self.assertEqual({p.name for p in output.glob("*.tgz")},
+                             {f"{name}-{version}.tgz" for name in [*NATIVE_PACKAGES, "flowcylint"]})
             for name, pin in launcher["optionalDependencies"].items():
                 self.assertEqual(pin, version)
                 with tarfile.open(output / f"{name}-{pin}.tgz") as tgz:
                     package = json.load(tgz.extractfile("package/package.json"))
                     _, system, arch = name.split("-")
-                    self.assertIn(system, ("win32", "linux", "darwin"))
-                    self.assertIn(arch, ("x64", "arm64"))
                     self.assertEqual(package["os"], [system])
                     self.assertEqual(package["cpu"], [arch])
-                    binary = "flowcylint.exe" if system == "win32" else "flowcylint"
-                    self.assertTrue(tgz.getmember("package/bin/" + binary).mode & 0o111)
+                    self.assertTrue(tgz.getmember("package/bin/flowcylint").mode & 0o111)
                     if system == "darwin":
                         self.assertTrue(tgz.getmember("package/bin/flowcylint-swift").mode & 0o111)
             npm.smoke_test(output, meta, host)
@@ -74,7 +75,7 @@ class NpmTests(unittest.TestCase):
     def test_publish_and_retry(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
-            names = [npm.native_name(t) for t in release.TARGETS] + ["flowcylint"]
+            names = [*NATIVE_PACKAGES, "flowcylint"]
             for name in names:
                 (output / f"{name}-1.0.0.tgz").write_bytes(b"")
             integrity = "sha512-" + base64.b64encode(hashlib.sha512(b"").digest()).decode()
