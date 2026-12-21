@@ -78,9 +78,11 @@ class NpmTests(unittest.TestCase):
             for name in names:
                 (output / f"{name}-1.0.0.tgz").write_bytes(b"")
             integrity = "sha512-" + base64.b64encode(hashlib.sha512(b"").digest()).decode()
-            with patch.object(npm, "lookup", side_effect=[None, integrity] * len(names)), \
+            with patch.object(npm, "lookup", side_effect=[None, None, integrity] * len(names)), \
+                    patch.object(npm.time, "sleep") as sleep, \
                     patch.object(npm, "run") as run:
                 npm.publish(output, "1.0.0")
+                self.assertEqual(sleep.call_count, len(names))
                 self.assertEqual([call.args[2].name for call in run.call_args_list],
                                  [f"{name}-1.0.0.tgz" for name in names])
             with patch.object(npm, "lookup", return_value=integrity), patch.object(npm, "run") as run:

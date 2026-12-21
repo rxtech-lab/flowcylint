@@ -111,7 +111,10 @@ def publish(output, version):
         if integrity is None:
             run("npm", "publish", archive, "--registry", REGISTRY, "--access", "public",
                 "--ignore-scripts")
-            for _ in range(60):
+            # npm may accept a publish and serve only a staging placeholder
+            # for several minutes before the requested version is available.
+            deadline = time.monotonic() + 15 * 60
+            while time.monotonic() < deadline:
                 integrity = lookup(name, version)
                 if integrity is not None:
                     break
