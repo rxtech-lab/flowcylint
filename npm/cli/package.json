@@ -1,0 +1,19 @@
+{
+  "name": "flowcylint",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Run Flowcy Lint project checks from the terminal or CI",
+  "license": "UNLICENSED",
+  "homepage": "https://lint.flowcy.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rxtech-lab/flowcylint.git"
+  },
+  "bin": {
+    "flowcylint": "bin/flowcylint.cjs"
+  },
+  "files": ["bin"],
+  "publishConfig": {
+    "access": "public"
+  }
+}
