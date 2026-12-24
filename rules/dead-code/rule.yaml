@@ -1,0 +1,9 @@
+id: dead-code
+description: Find unused declarations, imports and unreachable code reported by local language servers.
+interfaceVersion: 1
+languages: [go, swift, typescript, javascript, python]
+module: rule.wasm
+optionsSchema: options.schema.json
+defaultSeverity: warning
+defaultEnabled: false
+facts: [lsp.diagnostics, lsp.coverage]

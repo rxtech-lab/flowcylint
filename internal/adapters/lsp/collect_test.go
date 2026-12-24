@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	catalog "github.com/rxtech-lab/flowcylint"
 	wire "github.com/rxtech-lab/flowcylint/internal/lsp"
 	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
+	"github.com/rxtech-lab/flowcylint/sdk/v1/lspfacts"
 )
 
 // Use the test binary as a real framed stdio server. Each file contains
@@ -41,13 +43,24 @@ func TestMain(m *testing.M) {
 				TextDocument struct{ URI, LanguageID, Text string }
 				Identifier   string
 				RootURI      string
+				Capabilities struct {
+					TextDocument struct {
+						PublishDiagnostics struct {
+							CodeDescriptionSupport bool
+							TagSupport             struct{ ValueSet []int }
+						}
+					}
+				}
 			}
 		}
 		if json.Unmarshal(data, &msg) != nil {
 			os.Exit(2)
 		}
 		doc := msg.Params.TextDocument
-		items := []object{{"severity": 1, "code": 2322, "message": "value has wrong type", "range": sdk.Range{End: sdk.Position{Character: 2}}}}
+		items := []object{{
+			"severity": 1, "code": 6133, "message": "declared but never read",
+			"range": sdk.Range{End: sdk.Position{Character: 2}}, "source": "analyzer", "tags": []int{1},
+		}}
 		switch msg.Method {
 		case "initialize":
 			if mode == "stall" {
@@ -55,6 +68,10 @@ func TestMain(m *testing.M) {
 			}
 			if !strings.HasSuffix(msg.Params.RootURI, "/nested") {
 				os.Exit(3)
+			}
+			publish := msg.Params.Capabilities.TextDocument.PublishDiagnostics
+			if !publish.CodeDescriptionSupport || !slices.Contains(publish.TagSupport.ValueSet, 1) || !slices.Contains(publish.TagSupport.ValueSet, 2) {
+				os.Exit(6)
 			}
 			caps := object{}
 			if mode == "pull" {
@@ -142,8 +159,16 @@ func TestLanguageRouting(t *testing.T) {
 				t.Fatal(err, string(data))
 			}
 			f := out.Findings[0]
-			if !strings.HasPrefix(samples[filepath.Base(f.Path)], d.Language) || f.Rule != "2322" || f.Severity != "error" || f.Range.End.Character != 2 {
+			if !strings.HasPrefix(samples[filepath.Base(f.Path)], d.Language) || f.Rule != "6133" || f.Severity != "error" || f.Range.End.Character != 2 {
 				t.Fatal(f)
+			}
+			var facts lspfacts.Report
+			if err := json.Unmarshal(data, &facts); err != nil || len(facts.Findings) != 1 {
+				t.Fatal(err, string(data))
+			}
+			got := facts.Findings[0]
+			if got.Server != server || got.Source != "analyzer" || !slices.Equal(got.Tags, []int{1}) {
+				t.Fatal(got)
 			}
 		})
 	}

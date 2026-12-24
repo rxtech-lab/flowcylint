@@ -56,7 +56,7 @@ func PrepareFS(ctx context.Context, fsys fs.FS, rule catalog.Rule, options map[s
 	case "boundaries", "native", "swiftui-missing-environment":
 		err = fmt.Errorf("%s requires local tools", rule.ID)
 	default:
-		if strings.HasPrefix(rule.ID, "lsp-") {
+		if rule.ID == "dead-code" || strings.HasPrefix(rule.ID, "lsp-") {
 			err = fmt.Errorf("%s requires a local language server", rule.ID)
 		}
 	}

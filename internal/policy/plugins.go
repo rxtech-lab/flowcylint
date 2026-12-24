@@ -121,7 +121,7 @@ func (s Store) resolvePlugins(ctx context.Context, layers []layer) ([]catalog.Ru
 			// Reserved IDs use the runner's input contract and native provider
 			// allowlist. A downloaded descriptor cannot select a new executable.
 			local := rules[n]
-			if local.Diagnostics != nil || slices.Contains([]string{"layout", "max-folder-files", "go-structure", "native", "boundaries", "swiftui-missing-environment"}, id) {
+			if local.Diagnostics != nil || slices.Contains([]string{"layout", "max-folder-files", "go-structure", "native", "dead-code", "boundaries", "swiftui-missing-environment"}, id) {
 				local.Module = record.Module
 				rules[n] = local
 			} else {
