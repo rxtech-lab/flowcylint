@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "prepare-host": "GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -buildvcs=false -mod=readonly -trimpath -ldflags='-s -w -buildid=' -o public/prepare.wasm ./prepare",
+    "prepare-host": "GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -buildvcs=false -mod=readonly -trimpath -ldflags='-s -w -buildid=' -o public/prepare.wasm ./prepare && node prepare-motion.mjs",
     "dev": "npm run prepare-host && node --import tsx dev.ts",
     "build": "npm run prepare-host && next build",
     "start": "wrangler dev",
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@bjorn3/browser_wasi_shim": "0.4.2",
+    "@motionswift/wasm": "1.5.0",
     "geist": "1.10.0",
     "lucide-react": "1.94.0",
     "monaco-editor": "0.58.0",

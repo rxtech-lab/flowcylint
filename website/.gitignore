@@ -7,3 +7,4 @@ next-env.d.ts
 public/registry/
 public/prepare.wasm
 test-results/
+public/motionswift/

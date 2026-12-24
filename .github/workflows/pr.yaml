@@ -1,10 +1,27 @@
-name: Pull request checks
-on: pull_request
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
 permissions:
   contents: read
 
 jobs:
+  lint:
+    name: FlowcyLint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Lint the repository with the project policy
+        run: make lint VERSION=0.0.0
+
   checks:
+    if: github.event_name == 'pull_request'
     strategy:
       matrix:
         os: [ubuntu-24.04, macos-26]
@@ -21,7 +38,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           make test
-          make lint VERSION=0.0.0
+          make runner VERSION=0.0.0
           python3 -B scripts/release_test.py
           python3 -B scripts/homebrew_test.py
       - uses: actions/setup-node@v7
@@ -55,7 +72,10 @@ jobs:
           python3 -B scripts/npm_release_test.py
 
   test:
-    needs: checks
+    needs: [lint, checks]
+    if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     steps:
+      - if: needs.lint.result != 'success' || needs.checks.result != 'success'
+        run: exit 1
       - run: echo "All pull request checks passed"
