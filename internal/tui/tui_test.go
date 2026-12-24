@@ -1,10 +1,10 @@
 package tui
 
 import (
+	tea "github.com/charmbracelet/bubbletea"
 	catalog "github.com/rxtech-lab/flowcylint"
 	"github.com/rxtech-lab/flowcylint/internal/engine"
 	"github.com/rxtech-lab/flowcylint/internal/policy"
-	tea "github.com/charmbracelet/bubbletea"
 	"testing"
 )
 
@@ -105,5 +105,17 @@ func TestMaskedGlobalOverrideAndPreview(t *testing.T) {
 	key("esc")
 	if m.results != nil {
 		t.Fatal(m.View())
+	}
+}
+
+func TestPreviewProgress(t *testing.T) {
+	m := &model{busy: func() {}}
+	m.Update(engine.Progress{Completed: 1, Total: 2, FilesScanned: 237, Rule: "naming"})
+	if m.message != " 50% · 1/2 rules · 237 files scanned · naming  Esc cancels" {
+		t.Fatal(m.message)
+	}
+	m.Update(done{report: engine.Report{FilesScanned: 237}})
+	if m.busy != nil || m.message != "Preview · exit 0 · 237 files scanned · 0 findings" {
+		t.Fatal(m.message)
 	}
 }

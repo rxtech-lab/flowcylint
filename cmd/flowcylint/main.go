@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/charmbracelet/x/term"
 	catalog "github.com/rxtech-lab/flowcylint"
 	"github.com/rxtech-lab/flowcylint/internal/engine"
 	"github.com/rxtech-lab/flowcylint/internal/policy"
@@ -98,7 +99,7 @@ func run(args []string) (int, error) {
 	case "check":
 		ctx, cancel := context.WithTimeout(ctx, *timeout)
 		defer cancel()
-		r, err := e.Scan(ctx, q, nil)
+		r, err := scan(ctx, e, q, !*asJSON && *format == "text")
 		if err != nil {
 			return 2, err
 		}
@@ -114,9 +115,25 @@ func run(args []string) (int, error) {
 		for _, c := range r.Coverage {
 			fmt.Printf("%s:%d:%d %s [%s] %s %s\n", c.Path, c.Range.Start.Line+1, c.Range.Start.Character+1, c.Status, c.Rule, c.Message, strings.Join(c.Route, " → "))
 		}
-		fmt.Printf("%d findings, %d coverage records\n", len(r.Findings), len(r.Coverage))
+		fmt.Printf("%s, %d findings, %d coverage records\n", engine.ScannedFiles(r.FilesScanned), len(r.Findings), len(r.Coverage))
 		return r.ExitCode, nil
 	default:
 		return 2, fmt.Errorf("unknown command %q", args[0])
 	}
+}
+
+func scan(ctx context.Context, e *engine.Engine, q engine.Query, showProgress bool) (engine.Report, error) {
+	var width int
+	if showProgress && term.IsTerminal(os.Stderr.Fd()) {
+		q.OnProgress = func(p engine.Progress) {
+			line := p.String()
+			fmt.Fprintf(os.Stderr, "\r%-*s", width, line)
+			width = len([]rune(line))
+		}
+	}
+	r, err := e.Scan(ctx, q, nil)
+	if width > 0 {
+		fmt.Fprintln(os.Stderr)
+	}
+	return r, err
 }
