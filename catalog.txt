@@ -7,3 +7,4 @@ native
 go-structure
 boundaries
 lsp
+dead-code

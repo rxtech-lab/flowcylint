@@ -158,7 +158,7 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 			timeout = time.Duration(q.TimeoutMS) * time.Millisecond
 		}
 		ruleCtx, cancel := context.WithTimeout(ctx, timeout)
-		out, err := e.evaluate(ruleCtx, r, q, subFS, all, cfg.Options, gi)
+		out, err := e.evaluate(ruleCtx, r, q, subFS, all, p, gi)
 		cancel()
 		if err != nil {
 			out.Coverage = append(out.Coverage, sdk.Coverage{Path: ".", Status: "unresolved", Message: err.Error()})
@@ -198,11 +198,12 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 	}
 	return rep, nil
 }
-func (e *Engine) evaluate(ctx context.Context, rule catalog.Rule, q Query, subFS fs.FS, all sdk.Input, options map[string]any, gi *gitignore) (sdk.Output, error) {
+func (e *Engine) evaluate(ctx context.Context, rule catalog.Rule, q Query, subFS fs.FS, all sdk.Input, p policy.Policy, gi *gitignore) (sdk.Output, error) {
 	var out sdk.Output
 	if ctx.Err() != nil {
 		return out, ctx.Err()
 	}
+	options := p.Effective[rule.ID].Options
 	input, err := selectFiles(all, options, gi)
 	if err != nil {
 		return out, err
@@ -222,6 +223,11 @@ func (e *Engine) evaluate(ctx context.Context, rule catalog.Rule, q Query, subFS
 		}
 	}
 	switch rule.ID {
+	case "dead-code":
+		if subFS != nil {
+			return out, fmt.Errorf("%s requires an OS directory root", rule.ID)
+		}
+		input.Facts, err = collectDeadCode(ctx, q.Root, input, p)
 	case "boundaries":
 		if subFS != nil {
 			return out, fmt.Errorf("%s requires an OS directory root", rule.ID)

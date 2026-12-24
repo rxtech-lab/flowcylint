@@ -81,6 +81,7 @@ func runLSPStub() {
 		}
 	}
 	opened := map[string]bool{}
+	var unnecessary bool
 	for {
 		data, err := w.Read()
 		if err != nil {
@@ -91,6 +92,13 @@ func runLSPStub() {
 			Method string
 			Params struct {
 				TextDocument struct{ URI string }
+				Capabilities struct {
+					TextDocument struct {
+						PublishDiagnostics struct {
+							TagSupport struct{ ValueSet []int }
+						}
+					}
+				}
 			}
 		}
 		if json.Unmarshal(data, &msg) != nil {
@@ -98,6 +106,7 @@ func runLSPStub() {
 		}
 		switch msg.Method {
 		case "initialize":
+			unnecessary = slices.Contains(msg.Params.Capabilities.TextDocument.PublishDiagnostics.TagSupport.ValueSet, 1)
 			send(map[string]any{
 				"id": msg.ID,
 				"result": map[string]any{
@@ -113,8 +122,16 @@ func runLSPStub() {
 				os.Exit(3)
 			}
 			items := []map[string]any{
-				{"severity": 1, "code": "LSP001", "message": "stub error", "range": sdk.Range{End: sdk.Position{Character: 3}}},
-				{"severity": 4, "code": "LSP002", "message": "stub hint", "range": sdk.Range{End: sdk.Position{Character: 3}}},
+				{"severity": 1, "code": "LSP001", "message": "type mismatch", "range": sdk.Range{End: sdk.Position{Character: 3}}},
+				{"severity": 2, "code": "LSP003", "message": "deprecated API", "tags": []int{2}},
+			}
+			// The hint has no recognizable code or wording. The client must
+			// advertise and preserve DiagnosticTag.Unnecessary to identify it.
+			if unnecessary {
+				items = append(items, map[string]any{
+					"severity": 4, "code": "LSP002", "message": "stub hint", "tags": []int{1},
+					"range": sdk.Range{Start: sdk.Position{Character: 1}, End: sdk.Position{Character: 3}},
+				})
 			}
 			send(map[string]any{"id": msg.ID, "result": map[string]any{"kind": "full", "items": items}})
 		}

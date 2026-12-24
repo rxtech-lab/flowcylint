@@ -289,12 +289,12 @@ func TestVFSE2EPluginSwiftUIWithStubAndGitignore(t *testing.T) {
 
 func TestVFSE2EProviderRulesReportUnresolvedOnPureVirtualFS(t *testing.T) {
 	fsys := vfsFromMap(map[string]string{
-		"app.py":        "def run(x): pass\n",
-		"main.go":       "package main\n",
-		"View.swift":    "struct V {}\n",
+		"app.py":     "def run(x): pass\n",
+		"main.go":    "package main\n",
+		"View.swift": "struct V {}\n",
 	})
 	e := newTestEngine(t)
-	for _, ruleID := range []string{"boundaries", "native", "lsp-go", "swiftui-missing-environment"} {
+	for _, ruleID := range []string{"boundaries", "native", "lsp-go", "dead-code", "swiftui-missing-environment"} {
 		t.Run(ruleID, func(t *testing.T) {
 			draft := []byte(`{"schemaVersion":1,"rules":{"max-file-lines":{"enabled":false},"` + ruleID + `":{"enabled":true}}}`)
 			rep, err := e.Scan(t.Context(), Query{FS: fsys, Params: policy.Params{Draft: draft}}, nil)

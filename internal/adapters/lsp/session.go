@@ -25,17 +25,29 @@ type capabilities struct {
 	DiagnosticProvider *struct{ Identifier string }
 }
 
-func initialize(p *wire.Process, dir string) (capabilities, error) {
+func initialize(p *wire.Process, dir, server string) (capabilities, error) {
 	var result struct{ Capabilities *capabilities }
 	uri := wire.FileURI(dir, "")
 	params := object{
 		"processId": os.Getpid(), "rootUri": uri,
 		"workspaceFolders": []object{{"uri": uri, "name": filepath.Base(dir)}},
 		"capabilities": object{
-			"general":      object{"positionEncodings": []string{"utf-16"}},
-			"workspace":    object{"configuration": true, "workspaceFolders": true},
-			"textDocument": object{"diagnostic": object{}, "publishDiagnostics": object{"versionSupport": true}},
+			"general":   object{"positionEncodings": []string{"utf-16"}},
+			"workspace": object{"configuration": true, "workspaceFolders": true},
+			"textDocument": object{
+				"diagnostic": object{},
+				"publishDiagnostics": object{
+					"versionSupport":         true,
+					"codeDescriptionSupport": true,
+					"tagSupport":             object{"valueSet": []int{1, 2}}, // Unnecessary, Deprecated
+				},
+			},
 		},
+	}
+	if server == "gopls" {
+		// Request type checks and analyzers in one pass. Otherwise gopls can
+		// publish an empty first result and defer unusedfunc past our quiet window.
+		params["initializationOptions"] = object{"diagnosticsDelay": "0s"}
 	}
 	if err := p.Send(object{"id": 1, "method": "initialize", "params": params}); err != nil {
 		return capabilities{}, err
@@ -107,7 +119,7 @@ func run(ctx context.Context, server catalog.Server, root, dir string, docs []do
 			err = ctx.Err()
 		}
 	}()
-	c, err := initialize(p, dir)
+	c, err := initialize(p, dir, server.Name)
 	if err != nil {
 		return err
 	}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "Dead code",
+  "description": "Use the servers selected in the language-specific LSP rules, including when those rules are disabled. Install each required server on PATH.",
+  "properties": {
+    "languages": {
+      "type": "array", "title": "Languages",
+      "items": { "type": "string", "enum": ["go", "swift", "typescript", "javascript", "python"] },
+      "uniqueItems": true, "minItems": 1,
+      "default": ["go", "swift", "typescript", "javascript", "python"]
+    },
+    "include": {
+      "type": "array", "title": "Included paths",
+      "items": { "type": "string", "minLength": 1 }, "default": ["**"]
+    },
+    "exclude": {
+      "type": "array", "title": "Excluded paths",
+      "items": { "type": "string", "minLength": 1 }, "default": []
+    },
+    "useGitignore": {
+      "type": "boolean", "title": "Use .gitignore exclusions", "default": true
+    }
+  },
+  "additionalProperties": false
+}

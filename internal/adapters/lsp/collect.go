@@ -15,6 +15,7 @@ import (
 	"github.com/rxtech-lab/flowcylint/internal/adapters/roots"
 	wire "github.com/rxtech-lab/flowcylint/internal/lsp"
 	sdk "github.com/rxtech-lab/flowcylint/sdk/v1"
+	"github.com/rxtech-lab/flowcylint/sdk/v1/lspfacts"
 )
 
 type document struct {
@@ -22,11 +23,21 @@ type document struct {
 }
 
 func Collect(ctx context.Context, root string, in sdk.Input, spec *catalog.Diagnostics) (json.RawMessage, error) {
+	out, err := CollectReport(ctx, root, in, spec)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(out)
+}
+
+// CollectReport returns one language's diagnostics for rules that combine servers.
+func CollectReport(ctx context.Context, root string, in sdk.Input, spec *catalog.Diagnostics) (lspfacts.Report, error) {
+	var out lspfacts.Report
 	index := slices.IndexFunc(spec.Servers, func(server catalog.Server) bool {
 		return server.Name == in.Options["server"]
 	})
 	if index < 0 {
-		return nil, fmt.Errorf("unsupported %s server %v", spec.Language, in.Options["server"])
+		return out, fmt.Errorf("unsupported %s server %v", spec.Language, in.Options["server"])
 	}
 	server := spec.Servers[index]
 	byRoot := map[string][]document{}
@@ -43,14 +54,15 @@ func Collect(ctx context.Context, root string, in sdk.Input, spec *catalog.Diagn
 		ctx, cancel = context.WithDeadline(ctx, end.Add(-min(time.Second, time.Until(end)/5)))
 		defer cancel()
 	}
-	var out sdk.Output
 	for _, owner := range slices.Sorted(maps.Keys(byRoot)) {
 		docs := byRoot[owner]
 		results := map[string][]diagnostic{}
 		err := run(ctx, server, root, filepath.Join(root, owner), docs, results)
 		for _, doc := range docs {
 			for _, d := range results[doc.uri] {
-				out.Findings = append(out.Findings, d.finding(doc.path))
+				out.Findings = append(out.Findings, lspfacts.Diagnostic{
+					Finding: d.finding(doc.path), Server: server.Name, Source: d.Source, Tags: d.Tags,
+				})
 			}
 		}
 		noun := "files"
@@ -64,7 +76,7 @@ func Collect(ctx context.Context, root string, in sdk.Input, spec *catalog.Diagn
 		}
 		out.Coverage = append(out.Coverage, c)
 	}
-	return json.Marshal(out)
+	return out, nil
 }
 
 type diagnostic struct {
@@ -72,6 +84,8 @@ type diagnostic struct {
 	Severity int
 	Code     any
 	Message  string
+	Source   string
+	Tags     []int
 }
 
 func (d diagnostic) finding(name string) sdk.Finding {
