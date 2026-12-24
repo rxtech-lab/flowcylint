@@ -36,20 +36,32 @@ async function checkLayout(page: Page, name: string) {
   if (screenshots) await page.screenshot({ path: screenshots + "/" + name + ".png", animations: "disabled" });
 }
 
-test("landing illustration can be paused and respects reduced motion", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+test("MotionSwift demo plays, pauses and respects reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const pilot = page.locator(".sky img");
-  await expect.poll(() => pilot.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  await expect(pilot).not.toHaveCSS("animation-name", "none");
-  await page.getByRole("button", { name: "Pause animation" }).click();
-  await expect(pilot).toHaveCSS("animation-play-state", "paused");
-  await page.getByRole("button", { name: "Play animation" }).click();
-  await expect(pilot).toHaveCSS("animation-play-state", "running");
+  const demo = page.locator(".demo canvas");
+  const play = page.getByRole("button", { name: "Play animation" });
+  const pause = page.getByRole("button", { name: "Pause animation" });
+  await expect(play).toBeVisible();
+  await expect(demo).toHaveAttribute("data-frame", "0");
+  await expect(demo).toHaveJSProperty("width", 1080);
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(demo).toHaveAttribute("data-frame", /^[1-9]\d*$/);
+  await pause.click();
+  await expect(play).toBeVisible();
+  // A render already in flight can finish after pause.
+  await expect.poll(async () => {
+    const before = await demo.getAttribute("data-frame");
+    await page.waitForTimeout(250);
+    return before === await demo.getAttribute("data-frame");
+  }).toBe(true);
+  const frame = await demo.getAttribute("data-frame");
+  await play.click();
+  await expect(demo).not.toHaveAttribute("data-frame", frame!);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(pilot).toHaveCSS("animation-name", "none");
-  await expect(page.getByRole("button", { name: "Pause animation" })).toBeHidden();
+  await expect(play).toBeVisible();
   await page.getByRole("link", { name: /Try a sample/ }).click();
   await expect(page).toHaveURL(/\/playground\?rule=max-file-lines$/);
 });
@@ -62,6 +74,7 @@ for (const mobile of [false, true]) {
     await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
     await expect(page.getByRole("article")).toHaveCount(10);
     await expect(page.getByRole("navigation", { name: "Pagination" })).toHaveCount(0);
+    await expect(page.locator(".demo canvas")).toBeVisible();
     await checkLayout(page, "landing" + suffix);
 
     await page.emulateMedia({ reducedMotion: "reduce" });

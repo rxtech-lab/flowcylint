@@ -1,6 +1,8 @@
 # Releasing flowcylint
 
-Pull requests run `make test` and `make lint` on Linux and macOS. The Mac job also builds a local test archive with version `0.0.0`, extracts it using the same `ditto` command as RxCode, tests installing a matched pair, and checks the packaged CLI and stdio server against an isolated Xcode fixture. The fixture uses XcodeGen.
+The FlowcyLint job runs on pull requests and pushes to `main`. It builds the CLI from the checkout and runs `make lint` on Linux using [the project policy](../.flowcycode/lint.yaml). Errors and incomplete checks fail the job. Warnings appear in the log.
+
+Pull requests also run `make test` on Linux and macOS. The Mac job runs `make lint`, builds a local test archive with version `0.0.0`, extracts it using the same `ditto` command as RxCode, tests installing a matched pair, and checks the packaged CLI and stdio server against an isolated Xcode fixture. The fixture uses XcodeGen.
 
 Releases are triggered manually from `main` by dispatching the [Create a new release workflow](../.github/workflows/create-release.yaml), which invokes the reusable [release workflow](../.github/workflows/release.yaml). It checks out full history and runs semantic-release in dry-run mode using the root `.releaserc`. When no conventional commit warrants a release, packaging and publishing are skipped. A candidate version triggers the same tests and self-lint. The candidate job builds the WASI rules once and distributes their exact bytes to all native builds and the website job.
 
