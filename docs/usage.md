@@ -46,6 +46,10 @@ flowcylint check --root "$project" --use-gitignore
 
 ### Exit codes and output
 
+In a terminal, `flowcylint check` and the TUI preview update the file count every 100 files and show the exact total when the workspace scan finishes. The count includes each regular file in the workspace inventory once, after workspace exclusions and before individual rule filters. A `--changed` run can still scan the full workspace to check dependencies.
+
+For example, `50% · 1/2 rules · 237 files scanned · go-structure` means one of two enabled rules has finished and `go-structure` is running. The percentage tracks completed rules. The CLI writes live updates to interactive stderr and includes the final file count in the text summary. JSON output is unchanged.
+
 | Exit | Meaning |
 | --- | --- |
 | `0` | All enabled checks completed without errors. Warnings may still appear. |

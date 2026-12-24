@@ -3,11 +3,11 @@ package tui
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/rxtech-lab/flowcylint/internal/engine"
 	"github.com/rxtech-lab/flowcylint/internal/policy"
 	"github.com/rxtech-lab/flowcylint/internal/yamlutil"
-	"fmt"
-	tea "github.com/charmbracelet/bubbletea"
 	"sort"
 	"strings"
 	"time"
@@ -39,7 +39,9 @@ func Run(e *engine.Engine, q engine.Query) error {
 	if err := m.reload(); err != nil {
 		return err
 	}
-	_, err := tea.NewProgram(m).Run()
+	program := tea.NewProgram(m)
+	m.q.OnProgress = func(p engine.Progress) { program.Send(p) }
+	_, err := program.Run()
 	return err
 }
 func (m *model) Init() tea.Cmd { return nil }
@@ -136,6 +138,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch k := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.height = k.Height
+	case engine.Progress:
+		m.message = k.String() + "  Esc cancels"
 	case done:
 		m.busy()
 		m.busy = nil
@@ -144,7 +148,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		var b strings.Builder
-		m.message = fmt.Sprintf("Preview · exit %d · %d findings", k.report.ExitCode, len(k.report.Findings))
+		m.message = fmt.Sprintf("Preview · exit %d · %s · %d findings", k.report.ExitCode, engine.ScannedFiles(k.report.FilesScanned), len(k.report.Findings))
 		for _, v := range k.report.Findings {
 			fmt.Fprintf(&b, "%s:%d %s %s %s\n", v.Path, v.Range.Start.Line+1, v.Severity, v.Message, strings.Join(v.Route, " → "))
 		}

@@ -34,7 +34,7 @@ func PrepareFS(ctx context.Context, fsys fs.FS, rule catalog.Rule, options map[s
 	if resolved["useGitignore"] == true {
 		gi = newGitignoreFS(fsys, ".")
 	}
-	all, issues := inventoryFS(ctx, fsys, nil, gi, gi != nil, slices.Contains(rule.Facts, "file.lines"))
+	all, issues := inventoryFS(ctx, fsys, nil, gi, gi != nil, inventoryOptions{countLines: slices.Contains(rule.Facts, "file.lines")})
 	if len(issues) > 0 {
 		return empty, fmt.Errorf("%s: %s", issues[0].Path, issues[0].Message)
 	}

@@ -3,8 +3,8 @@ package engine
 import (
 	"bytes"
 	"context"
-	"github.com/rxtech-lab/flowcylint/sdk/v1"
 	"fmt"
+	"github.com/rxtech-lab/flowcylint/sdk/v1"
 	"io"
 	"io/fs"
 	"os"
@@ -77,7 +77,22 @@ func ignored(name string, dir bool, exclude []string) bool {
 	}
 	return false
 }
-func inventory(ctx context.Context, root string, exclude []string, gi *gitignore, applyGitignore, count bool) (in sdk.Input, issues []sdk.Coverage) {
+
+const fileProgressBatch = 100
+
+type inventoryOptions struct {
+	countLines bool
+	onBatch    func(int)
+}
+
+func (opts inventoryOptions) addFile(in *sdk.Input, file sdk.File) {
+	in.Files = append(in.Files, file)
+	if opts.onBatch != nil && len(in.Files)%fileProgressBatch == 0 {
+		opts.onBatch(len(in.Files))
+	}
+}
+
+func inventory(ctx context.Context, root string, exclude []string, gi *gitignore, applyGitignore bool, opts inventoryOptions) (in sdk.Input, issues []sdk.Coverage) {
 	buf := make([]byte, 64*1024)
 	problem := func(name string, err error) {
 		issues = append(issues, sdk.Coverage{Path: name, Rule: "workspace", Status: "unresolved", Message: err.Error()})
@@ -112,7 +127,7 @@ func inventory(ctx context.Context, root string, exclude []string, gi *gitignore
 			return nil
 		}
 		record := sdk.File{Path: name}
-		if count {
+		if opts.countLines {
 			f, e := os.Open(file)
 			if e == nil {
 				record.Lines, e = lines(f, buf)
@@ -122,7 +137,7 @@ func inventory(ctx context.Context, root string, exclude []string, gi *gitignore
 				problem(name, e)
 			}
 		}
-		in.Files = append(in.Files, record)
+		opts.addFile(&in, record)
 		return nil
 	})
 	if err != nil {
@@ -131,7 +146,7 @@ func inventory(ctx context.Context, root string, exclude []string, gi *gitignore
 	return
 }
 
-func inventoryFS(ctx context.Context, fsys fs.FS, exclude []string, gi *gitignore, applyGitignore, count bool) (in sdk.Input, issues []sdk.Coverage) {
+func inventoryFS(ctx context.Context, fsys fs.FS, exclude []string, gi *gitignore, applyGitignore bool, opts inventoryOptions) (in sdk.Input, issues []sdk.Coverage) {
 	buf := make([]byte, 64*1024)
 	problem := func(name string, err error) {
 		issues = append(issues, sdk.Coverage{Path: name, Rule: "workspace", Status: "unresolved", Message: err.Error()})
@@ -164,7 +179,7 @@ func inventoryFS(ctx context.Context, fsys fs.FS, exclude []string, gi *gitignor
 			return nil
 		}
 		record := sdk.File{Path: name}
-		if count {
+		if opts.countLines {
 			f, e := fsys.Open(name)
 			if e == nil {
 				record.Lines, e = lines(f, buf)
@@ -174,7 +189,7 @@ func inventoryFS(ctx context.Context, fsys fs.FS, exclude []string, gi *gitignor
 				problem(name, e)
 			}
 		}
-		in.Files = append(in.Files, record)
+		opts.addFile(&in, record)
 		return nil
 	})
 	if err != nil {

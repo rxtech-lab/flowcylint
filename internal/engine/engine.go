@@ -24,6 +24,8 @@ import (
 
 type Query struct {
 	policy.Params
+	OnProgress func(Progress) `json:"-"`
+
 	FS           fs.FS    `json:"-"`
 	ScanID       string   `json:"scanId"`
 	Scheme       string   `json:"scheme"`
@@ -32,10 +34,43 @@ type Query struct {
 	Paths        []string `json:"paths"`
 	TimeoutMS    int      `json:"timeoutMs"`
 }
+
+// Progress counts enabled rules that have finished, including those that
+// reported incomplete coverage. Rule names the rule currently being checked.
+type Progress struct {
+	Completed, Total int
+	FilesScanned     int
+	Rule             string
+}
+
+// ScannedFiles formats the shared workspace count before per-rule filters.
+func ScannedFiles(n int) string {
+	if n == 1 {
+		return "1 file scanned"
+	}
+	return fmt.Sprintf("%d files scanned", n)
+}
+
+func (p Progress) String() string {
+	if p.Total == 0 {
+		return "No enabled rules"
+	}
+	unit := "rules"
+	if p.Total == 1 {
+		unit = "rule"
+	}
+	label := fmt.Sprintf("%3d%% · %d/%d %s · %s", 100*p.Completed/p.Total, p.Completed, p.Total, unit, ScannedFiles(p.FilesScanned))
+	if p.Rule != "" {
+		return label + " · " + p.Rule
+	}
+	return label
+}
+
 type Report struct {
 	sdk.Output
-	ScanID   string `json:"scanId"`
-	ExitCode int    `json:"exitCode"`
+	FilesScanned int    `json:"-"`
+	ScanID       string `json:"scanId"`
+	ExitCode     int    `json:"exitCode"`
 }
 type Engine struct {
 	Store policy.Store
@@ -106,16 +141,26 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 	// every enabled rule agrees. Mixed policies filter each rule separately.
 	forceGitignore := q.UseGitignore || p.UseGitignore
 	needGitignore, applyGitignore := forceGitignore, true
-	for _, cfg := range p.Effective {
+	var progress Progress
+	for _, r := range p.Catalog {
+		cfg := p.Effective[r.ID]
 		if !cfg.Enabled {
 			continue
 		}
+		progress.Total++
 		if forceGitignore || cfg.Options["useGitignore"] == true {
 			needGitignore = true
 		} else {
 			applyGitignore = false
 		}
 	}
+	reportProgress := func(rule string) {
+		if q.OnProgress != nil && ctx.Err() == nil {
+			progress.Rule = rule
+			q.OnProgress(progress)
+		}
+	}
+	reportProgress("")
 	var gi *gitignore
 	if needGitignore {
 		if subFS != nil {
@@ -131,10 +176,21 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 	countLines := slices.ContainsFunc(p.Catalog, func(r catalog.Rule) bool {
 		return p.Effective[r.ID].Enabled && slices.Contains(r.Facts, "file.lines")
 	})
+	opts := inventoryOptions{countLines: countLines}
+	if q.OnProgress != nil && progress.Total > 0 {
+		opts.onBatch = func(n int) {
+			progress.FilesScanned = n
+			reportProgress("")
+		}
+	}
 	if subFS != nil {
-		all, problems = inventoryFS(ctx, subFS, p.Exclude, gi, applyGitignore, countLines)
+		all, problems = inventoryFS(ctx, subFS, p.Exclude, gi, applyGitignore, opts)
 	} else {
-		all, problems = inventory(ctx, root, p.Exclude, gi, applyGitignore, countLines)
+		all, problems = inventory(ctx, root, p.Exclude, gi, applyGitignore, opts)
+	}
+	rep.FilesScanned = len(all.Files)
+	if opts.onBatch != nil && progress.FilesScanned != rep.FilesScanned {
+		opts.onBatch(rep.FilesScanned)
 	}
 	if applyGitignore {
 		gi = nil // Already filtered during inventory.
@@ -150,6 +206,7 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 		if !cfg.Enabled {
 			continue
 		}
+		reportProgress(r.ID)
 		timeout := 30 * time.Second
 		if r.ID == "swiftui-missing-environment" {
 			timeout = 120 * time.Second
@@ -186,6 +243,10 @@ func (e *Engine) Scan(ctx context.Context, q Query, emit func(sdk.Finding)) (Rep
 				emit(f)
 			}
 		}
+		progress.Completed++
+	}
+	if progress.Total > 0 {
+		reportProgress("")
 	}
 	for _, c := range rep.Coverage {
 		if c.Status == "unresolved" {
