@@ -100,7 +100,7 @@ The runner requests document diagnostics when the server advertises them. For se
 
 **Terminal** — In `flowcylint tui`, use ← and → to change rules, ↑ and ↓ to choose a field, and Enter to edit it. Press `g` to switch between global and project settings, `i` to inherit, or `e` to edit the YAML. While editing, Ctrl+U clears the field and Ctrl+J inserts a newline. Press `p` to preview without saving, Esc to return, `s` to save, and `q` to quit.
 
-**RxCode on macOS** — Open the project's lint settings to edit rules, preview changes and manage the installed release. The app manages its own runner and helper under `~/Library/Application Support/FlowcyLint`.
+**RxCode on macOS** — Open the project's lint settings to edit rules and preview changes. RxCode manages its own runner and helper under `~/Library/Application Support/FlowcyLint`. Version 1.6.0 shows progress in the terminal only. For live progress in Scan Results and Draft Preview, choose **Check for Updates** in RxCode's Flowcy Lint settings and install a release that supports progress over stdio.
 
 Right-click a project in the sidebar and open **Project Settings…**. Choose **Global** or **Project**, edit a rule, then choose **Preview** or **Save**. Choose **Lint** in the sidebar context menu to run the saved rules. Select a language under **Language Servers** to choose its server and filters. Use **Edit Source…** for nested options. If another editor changes the file, the save fails and keeps your draft available for comparison.
 
@@ -131,3 +131,5 @@ The five [language server rules](#use-language-servers-as-rules) run separately 
 ## Development
 
 Bundled rules live under [rules/](../rules/) with a `rule.yaml` manifest and an `options.schema.json` schema for validation and editor controls. Register bundled modules in [catalog.txt](../catalog.txt). Third-party plugins can use [the versioned SDK](../sdk/v1/) and publish independently. RxCode uses `flowcylint serve --stdio` for [newline-delimited JSON-RPC](../internal/protocol/server.go). Some provider fixtures require the tools listed in [the provider script](../scripts/check-providers.sh).
+
+For live updates over stdio, pass `"progress": true` in the `scan` parameters. Each `progress` notification includes `scanId`, `completed` and `total` rule counts, `filesScanned`, and the active `rule` (empty during inventory and at completion). The final result includes `filesScanned` even when no rules run. Older runners may omit both the notifications and the count.
