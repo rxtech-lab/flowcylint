@@ -26,9 +26,10 @@ type request struct {
 	Params  struct {
 		engine.Query
 		policy.RegistryParams
-		Source string `json:"source"`
-		Path   string `json:"path"`
-		Limit  int    `json:"limit"`
+		Progress bool   `json:"progress"`
+		Source   string `json:"source"`
+		Path     string `json:"path"`
+		Limit    int    `json:"limit"`
 	} `json:"params"`
 }
 type response struct {
@@ -38,6 +39,28 @@ type response struct {
 	Params  any             `json:"params,omitempty"`
 	Result  any             `json:"result,omitempty"`
 	Error   any             `json:"error,omitempty"`
+}
+
+func serveScan(ctx context.Context, e *engine.Engine, q engine.Query, progress bool, send func(response)) (any, error) {
+	if progress {
+		q.OnProgress = func(update engine.Progress) {
+			send(response{Method: "progress", Params: map[string]any{
+				"scanId": q.ScanID, "completed": update.Completed, "total": update.Total,
+				"filesScanned": update.FilesScanned, "rule": update.Rule,
+			}})
+		}
+	}
+	report, err := e.Scan(ctx, q, func(f sdk.Finding) {
+		send(response{Method: "finding", Params: map[string]any{"scanId": q.ScanID, "finding": f}})
+	})
+	if !progress || err != nil {
+		return report, err
+	}
+	// Preserve the original report shape for clients that did not opt in.
+	return struct {
+		engine.Report
+		FilesScanned int `json:"filesScanned"`
+	}{report, report.FilesScanned}, nil
 }
 
 func Serve(ctx context.Context, e *engine.Engine, in io.Reader, out io.Writer, version any) error {
@@ -119,9 +142,7 @@ func Serve(ctx context.Context, e *engine.Engine, in io.Reader, out io.Writer, v
 			case "save":
 				result, err = e.Store.Save(reqCtx, p.Params)
 			case "scan":
-				result, err = e.Scan(reqCtx, p.Query, func(f sdk.Finding) {
-					send(response{Method: "finding", Params: map[string]any{"scanId": p.ScanID, "finding": f}})
-				})
+				result, err = serveScan(reqCtx, e, p.Query, p.Progress, send)
 				syncScans.Lock()
 				delete(scans, p.ScanID)
 				syncScans.Unlock()

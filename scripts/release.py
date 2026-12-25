@@ -62,6 +62,25 @@ def build(stage, target, meta):
     return name
 
 
+def exercise_scan_progress(binary, project):
+    # RxCode uses the stdio server, independently of terminal progress.
+    request = {"jsonrpc": "2.0", "id": 1, "method": "scan", "params": {
+        "scanId": "smoke", "root": str(project), "projectOnly": True, "progress": True,
+    }}
+    output = subprocess.check_output([binary, "serve", "--stdio"], cwd=project,
+                                     input=(json.dumps(request) + "\n").encode(), timeout=120)
+    frames = [json.loads(line) for line in output.splitlines()]
+    updates = [m["params"] for m in frames if m.get("method") == "progress"]
+    require(updates and all(p["scanId"] == "smoke" for p in updates),
+            f"Missing or misrouted scan progress: {frames}")
+    require(any(p["rule"] == "max-file-lines" and p["completed"] == 0 for p in updates)
+            and updates[-1]["completed"] == updates[-1]["total"] == 1,
+            f"Missing active rule or completion: {updates}")
+    result = frames[-1].get("result", {})
+    require(result.get("scanId") == "smoke" and result.get("filesScanned") == updates[-1]["filesScanned"] > 0,
+            f"Missing or inconsistent final file count: {frames}")
+
+
 def exercise(folder, name, expected):
     binary = folder / name
     actual = json.loads(subprocess.check_output([binary, "version"], cwd=folder))
@@ -93,6 +112,7 @@ rules:
             require(finding["rule"] == "max-file-lines" and finding["severity"] == "error"
                     and re.findall(r"\d+", finding["message"]) == ["401", "400"],
                     f"Expected measured count and configured limit: {finding}")
+    exercise_scan_progress(binary, project)
     # Use an empty tool search path so hosts with gopls installed still
     # exercise both missing providers and preserve independent findings.
     detached = project.parent / "detached"

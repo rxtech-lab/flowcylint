@@ -44,7 +44,7 @@ Download the zip for your OS and architecture from [GitHub Releases](https://git
 
 ### RxCode (macOS)
 
-Open a project's lint settings in RxCode and choose **Download from GitHub** (or **Update to Latest**).
+Open **Settings → Lint** in RxCode and choose **Download Flowcy Lint**. If a version is already installed, choose **Check for Updates** and install the available update. RxCode manages its own copy of the runner.
 
 ## How to run lint
 
